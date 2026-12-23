@@ -7,6 +7,9 @@ builds is `sluaint`.
 Luau-based language of Second Life): it reads a script without running it and
 lists every mistake with its line, its column and a code. It runs offline, in
 a few milliseconds, on Linux, macOS and Windows, with nothing to configure.
+And when reading is not enough, `sluaint --test` runs the script, in Linden
+Lab's own SLua virtual machine, under tests that send it events and check
+what it does.
 
 It is built from the sources of the SLua compiler and virtual machine that
 Linden Lab publishes, with Linden Lab's own definitions of the Second Life

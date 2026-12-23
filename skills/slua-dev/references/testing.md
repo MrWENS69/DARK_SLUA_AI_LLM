@@ -1,7 +1,8 @@
 # Testing and debugging SLua scripts
 
-A linter reads a script; Second Life runs it. This page says what each of the
-two can tell you, and what to hand to the human who will try the script.
+A linter reads a script; a test runs it in the SLua machine; Second Life runs
+it in the world. This page says what each of the three can tell you, and what
+to hand to the human who will try the script.
 
 ## 1. Lint, every time
 
