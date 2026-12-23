@@ -38,7 +38,12 @@ if cmake -B build -DCMAKE_BUILD_TYPE=Release "-DSLUAINT_VERSION=$label" > sync-b
     fi
   fi
 else
-  tail -n 60 sync-build.txt > sync-tests.txt
+  # a parallel build goes on after the error: show the errors first, then where the build stopped
+  {
+    grep -n -E '(^|[^a-zA-Z])(error|Error|FAILED|fatal)([^a-zA-Z]|$)' sync-build.txt | head -n 25
+    echo "..."
+    tail -n 15 sync-build.txt
+  } > sync-tests.txt
 fi
 
 git diff --stat -- tests/corpus skills wiki | tail -n 40 > sync-diff.txt
