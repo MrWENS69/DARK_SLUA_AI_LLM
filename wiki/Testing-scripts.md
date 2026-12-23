@@ -139,7 +139,7 @@ the world answers with.
 | Area | What happens |
 | --- | --- |
 | Chat | everything said is recorded; `ll.Listen`, `ll.ListenRemove` and `ll.ListenControl` are real filters for `script:hear`. What a script says is not carried to the other scripts of the test: say it to them with `script:hear` |
-| Timers | `LLTimers` on the virtual clock, each timer at the time it was set for; `llcompat.SetTimerEvent` for ported scripts; `ll.Sleep` moves the clock; `ll.GetTime` counts from the start of the script |
+| Timers | `LLTimers` on the virtual clock, each timer at the time it was set for, and a script gets its timer event once a frame at most (45 frames a second); `llcompat.SetTimerEvent` for ported scripts; `ll.Sleep` moves the clock; `ll.GetTime` counts from the start of the script |
 | Scripts of one object | `ll.MessageLinked` delivers `link_message` to the scripts loaded in the test, by link number |
 | Notecards | `ll.GetNotecardLine`, `ll.GetNumberOfNotecardLines` and `ll.GetNotecardLineSync` read what `test.notecard` put there, through `dataserver` |
 | HTTP | `ll.HTTPRequest` is recorded and answered with `test.respond`; `ll.RequestURL` grants a URL through `http_request` |

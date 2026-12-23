@@ -15,6 +15,7 @@ test.OWNER = uuid("11111111-1111-4111-8111-111111111111")
 test.AVATAR = uuid("22222222-2222-4222-8222-222222222222") -- somebody who is not the owner
 test.OBJECT = uuid("33333333-3333-4333-8333-333333333333")
 
+local FRAME = 1 / 45 -- seconds: a simulator runs 45 frames a second, and gives a script its timer event once a frame at most
 local PATIENCE = 5 -- seconds of real time a script is given to finish what it is doing
 local LIMIT = 60 -- seconds of real time a test case is given
 
@@ -206,6 +207,7 @@ function Script:_forget()
         end
     end
     self.timer = nil
+    self.lastTimer = nil
     host.forget(self.handle)
     self.permissions = 0
     self.started = host.clock()
@@ -682,12 +684,18 @@ function test.limit(seconds)
     host.limit(LIMIT)
 end
 
--- When a script next needs a timer event: for its LLTimers (the machine says when), or for
--- the timer of a ported script.
+-- When a script next gets a timer event: for its LLTimers (the machine says when) or for the
+-- timer of a ported script, and no sooner than a frame after the last one.
 local function nextTimer(script)
+    if script.dead or script.fault then
+        return nil
+    end
     local at = host.wake(script.handle)
     if script.timer and (at == nil or script.timer.due < at) then
         at = script.timer.due
+    end
+    if at and script.lastTimer then
+        at = math.max(at, script.lastTimer + FRAME)
     end
     return at
 end
@@ -700,29 +708,20 @@ function test.advance(seconds)
     while true do
         local due = math.huge
         for _, script in scripts do
-            local at = if script.dead or script.fault then nil else nextTimer(script)
-            if at and at < due then
-                due = at
-            end
+            due = math.min(due, nextTimer(script) or math.huge)
         end
         if due > finish then
             break
         end
         local now = host.at(due)
         for _, script in scripts do
-            if not script.dead and not script.fault then
-                local wake = host.wake(script.handle)
-                local fire = wake ~= nil and wake <= now
-                if fire then
-                    host.forget(script.handle) -- LLTimers asks again once it has run
-                end
+            if (nextTimer(script) or math.huge) <= now then
+                host.forget(script.handle) -- LLTimers asks again once it has run
                 if script.timer and script.timer.due <= now then
                     script.timer.due = math.max(script.timer.due + script.timer.interval, now)
-                    fire = true
                 end
-                if fire then
-                    script.handle:post("timer")
-                end
+                script.lastTimer = now
+                script.handle:post("timer")
             end
         end
         settle()
