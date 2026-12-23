@@ -327,9 +327,18 @@ records the commit. A GitHub Actions job runs the script every day, rebuilds
 something.
 
 The engine is pinned in `engine/VERSION.txt`: the commit of secondlife/slua,
-the SHA-256 of its source archive and the Luau version it carries. Moving the
-pin is a change like another: new values, rebuild, tests, and the diff of the
-`.expected` files tells what the new compiler and checker say differently.
+the SHA-256 of its source archive and the Luau version it carries.
+`python tools/update_engine.py` moves the pin, and a second daily job does it
+whenever Linden Lab pushed to secondlife/slua: it rebuilds `sluaint` from the
+new sources, runs the tests and opens a pull request that says whether
+anything `sluaint` reports changed, with the diff of the `.expected` files
+when it did.
+
+SLua is still changing, so the rules must not rest on what the runtime did
+last month. Every fact a rule states about the runtime is recorded in
+[`engine/FACTS.json`](engine/FACTS.json) with the source file and the lines
+that say so, and the tests check them against the pinned sources: an engine
+update that changes one fails with the name of the rule to review.
 
 ## Sources and related projects
 

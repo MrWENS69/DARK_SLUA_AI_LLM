@@ -1,0 +1,118 @@
+{
+  "about": "The facts about the SLua runtime that sluaint relies on, each with the file of secondlife/slua and the text that states it. tools/update_engine.py and tests/test_update_engine.py check them against the pinned sources: when an engine update changes one, the test fails and names what to review. Whitespace is not significant in 'contains'.",
+  "facts": [
+    {
+      "id": "index-zero-is-an-error",
+      "used-by": ["E1104", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "An ll function that takes an index raises an error when it is passed 0; 1 and above are shifted down by one, negative indexes are passed on.",
+      "file": "VM/src/llsl.cpp",
+      "contains": [
+        "int luaSL_checkindexlike(lua_State *L, int index)",
+        "luaL_error(L, \"passed 0 when a 1-based index was expected\");",
+        "else if (val >= 1) --val;"
+      ]
+    },
+    {
+      "id": "string-accepted-for-uuid",
+      "used-by": ["src/engine.cpp: no report for a string given for a uuid"],
+      "statement": "Where an ll function expects a uuid, a string is accepted.",
+      "file": "VM/src/llsl.cpp",
+      "contains": [
+        "const char *luaSL_checkuuid(lua_State *L, int num_arg, bool *compressed)",
+        "case (int)LSLIType::LST_STRING:"
+      ]
+    },
+    {
+      "id": "uuid-istruthy",
+      "used-by": ["W4004", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "A uuid has an istruthy property, false for NULL_KEY.",
+      "file": "VM/src/llsl.cpp",
+      "contains": [
+        "if (!strcmp(name, \"istruthy\"))",
+        "static int lsl_is_key_truthy(lua_State *L)"
+      ]
+    },
+    {
+      "id": "unknown-event-name-is-an-error",
+      "used-by": ["E1106"],
+      "statement": "LLEvents raises an error for a name that is no event.",
+      "file": "VM/src/lllevents.cpp",
+      "contains": [
+        "luaL_errorL(L, \"'%s' is not a supported event name\", event_name);"
+      ]
+    },
+    {
+      "id": "method-style-handler-is-an-error",
+      "used-by": ["E1107"],
+      "statement": "LLEvents refuses a handler defined with ':'.",
+      "file": "VM/src/lllevents.cpp",
+      "contains": [
+        "if (luaSL_ismethodstyle(L, 3))",
+        "luaL_errorL(L, \"Event handler defined with ':' syntax; use '.' instead\");"
+      ]
+    },
+    {
+      "id": "detected-event-expires",
+      "used-by": ["skills/slua-dev/SKILL.md", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "A DetectedEvent stops being usable after its handler returned.",
+      "file": "VM/src/lllevents.cpp",
+      "contains": [
+        "luaL_errorL(L, \"DetectedEvent is no longer valid\");"
+      ]
+    },
+    {
+      "id": "line-table-group-size",
+      "used-by": ["W4001", "src/bytecode.cpp"],
+      "statement": "The compiler gives a function the largest group size, a power of two, such that no group of consecutive instructions spans more than 255 lines.",
+      "file": "Bytecode/src/BytecodeBuilder.cpp",
+      "contains": [
+        "int BytecodeBuilder::calcLinesSpan() const",
+        "if (max - min > 255) break;",
+        "span = 1 << log2(int(next - offset));"
+      ]
+    },
+    {
+      "id": "line-table-layout",
+      "used-by": ["W4001", "src/bytecode.cpp"],
+      "statement": "A loaded function holds one byte of line offset per instruction and one 4-byte base line per group.",
+      "file": "VM/src/lvmload.cpp",
+      "contains": [
+        "p->linegaplog2 = read<uint8_t>(data, size, offset);",
+        "int intervals = ((p->sizecode - 1) >> p->linegaplog2) + 1;",
+        "const int sizelineinfo = absoffset + intervals * sizeof(int);"
+      ]
+    },
+    {
+      "id": "dictionary-parameters-read-by-option",
+      "used-by": ["W4002"],
+      "statement": "A dictionary given for a list parameter is read option by option, by name: a key that is no option is never looked at.",
+      "file": "VM/src/llruleset_builder.cpp",
+      "contains": [
+        "void slua_ruleset_serialize(lua_State* L, int params_idx, const RulesetBuilderDef* def)",
+        "for (const auto& fdesc : def->flag_descs)",
+        "luaH_getstr(params_h, luaS_new(L, fdesc.name))"
+      ]
+    },
+    {
+      "id": "compiler-limits",
+      "used-by": ["E1002", "tools/gen_error_codes.py", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "A function has at most 200 local variables and 255 registers, a closure at most 200 upvalues.",
+      "file": "Bytecode/include/Luau/BytecodeBuilder.h",
+      "contains": [
+        "kMaxRegisterCount = 255;",
+        "kMaxUpvalueCount = 200;",
+        "kMaxLocalCount = 200;"
+      ]
+    },
+    {
+      "id": "compile-options",
+      "used-by": ["src/engine.cpp: compile"],
+      "statement": "The SLua tools compile scripts with debug level 1 and the Second Life constants known to the compiler.",
+      "file": "CLI/src/Harness.cpp",
+      "contains": [
+        "copts.debugLevel = 1;",
+        "copts.libraryMemberConstantCb = &luauSL_lookup_constant_cb;"
+      ]
+    }
+  ]
+}
