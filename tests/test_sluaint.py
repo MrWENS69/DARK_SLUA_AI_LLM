@@ -263,7 +263,7 @@ class CommandLineTest(BinaryTestCase):
         self.assertIn(re.search(r"^Commit: (\w+)$", definitions, re.M).group(1), out)
         code, out, _ = run("--help")
         self.assertEqual(code, 0)
-        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--no-lint", "--no-rules", "--disable=CODE", "--assert", "--codes", "--doc NAME", "Exit status"):
+        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--no-lint", "--no-rules", "--disable=CODE", "--assert", "--codes", "--doc NAME", "--definitions=DIR", "Exit status"):
             self.assertIn(option, out)
 
     def test_usage_errors(self):
@@ -389,6 +389,94 @@ class DocTest(BinaryTestCase):
         code, _, err = run("script.luau", "--doc", "ll.Say")
         self.assertEqual(code, 2)
         self.assertIn("--doc takes names only", err)
+
+
+class DefinitionsDirectoryTest(BinaryTestCase):
+    """--definitions=DIR: the files of a directory in the place of the built-in definitions."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.directory = pathlib.Path(self.tmp.name) / "definitions"
+        self.directory.mkdir()
+        # the committed definitions, with one function that only this directory knows
+        for name in ("secondlife.d.luau", "secondlife_newsolver.d.luau"):
+            text = (ROOT / "definitions" / name).read_text(encoding="utf-8")
+            marker = "\n  GetTimestamp: () -> string,"
+            self.assertIn(marker, text)
+            (self.directory / name).write_bytes(text.replace(marker, marker + "\n  BrandNewFunction: (amount: number) -> string,", 1).encode("utf-8"))
+        document = json.loads((ROOT / "definitions" / "slua_doc.json").read_text(encoding="utf-8"))
+        document["commit"] = "f" * 40
+        document["functions"]["ll.BrandNewFunction"] = {
+            "args": [["amount", "number", "How many."]], "return": "string",
+            "signature": "ll.BrandNewFunction(amount: number): string", "tooltip": "Only these definitions have it.",
+        }
+        (self.directory / "slua_doc.json").write_text(json.dumps(document), encoding="utf-8")
+        self.script = pathlib.Path(self.tmp.name) / "new.luau"
+        self.script.write_bytes(b"--!strict\nprint(ll.BrandNewFunction(3))\nprint(ll.BrandNewFunction(\"three\"))\n")
+        self.option = "--definitions=%s" % self.directory
+
+    def test_a_function_only_the_directory_knows(self):
+        code, out, _ = run(self.script)
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count("[E1102] ll.BrandNewFunction does not exist"), 2)
+        for solver in ("--solver=old", "--solver=new"):
+            code, out, _ = run(self.option, solver, self.script)
+            self.assertNotIn("E1102", out, solver)
+            self.assertNotIn(":2:", out, solver)
+            self.assertIn(":3:", out, solver + ": the types of the directory are checked, a string is no number")
+
+    def test_the_reports_say_which_definitions(self):
+        code, out, _ = run(self.option, "-V")
+        self.assertEqual(code, 0)
+        self.assertTrue(out.endswith("definitions: secondlife/lsl-definitions %s (from %s)\n" % ("f" * 40, self.directory)), out)
+        self.assertEqual(run("-V", self.option)[1], out, "wherever the option stands")
+        report = json.loads(run(self.option, "--json", self.script)[1])
+        self.assertEqual(report["definitions"], {"source": "secondlife/lsl-definitions", "commit": "f" * 40, "directory": str(self.directory)})
+        self.assertNotIn("directory", json.loads(run("--json", self.script)[1])["definitions"])
+
+    def test_the_reference_is_the_one_of_the_directory(self):
+        code, out, _ = run(self.option, "--doc", "ll.BrandNewFunction")
+        self.assertEqual(code, 0)
+        self.assertIn("ll.BrandNewFunction(amount: number): string\n  Only these definitions have it.", out)
+        self.assertEqual(run("--doc", "ll.BrandNewFunction")[0], 1)
+
+    def test_a_directory_that_is_not_one_is_refused(self):
+        code, out, err = run("--definitions=%s" % (self.directory / "missing"), self.script)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("secondlife.d.luau: cannot be read", err)
+        self.assertIn("update_definitions.py --out DIR", err)
+        (self.directory / "slua_doc.json").write_text('{"format": 2}', encoding="utf-8")
+        code, out, err = run(self.option, self.script)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("is not in format 1", err)
+        (self.directory / "slua_doc.json").write_text("not json", encoding="utf-8")
+        code, out, err = run(self.option, "--doc", "ll.Say")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("is not valid JSON", err)
+
+    def test_what_the_tool_writes_is_such_a_directory(self):
+        """tools/update_definitions.py --out DIR, on the reduced copy of lsl-definitions of the tests."""
+        sys.path.insert(0, str(ROOT / "tools"))
+        import update_definitions as upd
+        fixture = ROOT / "tests" / "fixtures" / "lsl-definitions"
+        files = {path: (fixture / path).read_text(encoding="utf-8") for path in tuple(upd.VERBATIM) + upd.SOURCES}
+        out = pathlib.Path(self.tmp.name) / "written"
+        out.mkdir()
+        for name, text in upd.build_outputs(files, "0123456789abcdef0123456789abcdef01234567", "2026-01-02").items():
+            (out / name).write_bytes(text.encode("utf-8"))
+        option = "--definitions=%s" % out
+        code, text, err = run(option, "--doc", "ll.Say")
+        self.assertEqual(code, 0, err)
+        self.assertIn("ll.Say(channel: number, msg: string)", text)
+        self.assertIn("0123456789abcdef0123456789abcdef01234567 (from ", run(option, "-V")[1])
+        hello = pathlib.Path(self.tmp.name) / "hello.luau"
+        hello.write_bytes(b"--!strict\nll.Say(0, \"hello\")\n")
+        # the copy of the tests is cut short: its types do not load, and that is said, not guessed around
+        code, text, err = run(option, hello)
+        self.assertEqual((code, text), (2, ""))
+        self.assertIn("the Second Life definitions did not load: ", err)
+        self.assertIn("sluaint --definitions=DIR", (ROOT / "tools" / "update_definitions.py").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

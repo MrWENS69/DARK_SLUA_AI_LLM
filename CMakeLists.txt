@@ -108,6 +108,7 @@ embed(sluaint_reference definitions/slua_doc.json)
 add_executable(sluaint
     src/main.cpp
     src/bytecode.cpp
+    src/definitions.cpp
     src/diagnostics.cpp
     src/doc.cpp
     src/engine.cpp

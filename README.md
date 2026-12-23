@@ -212,6 +212,7 @@ sluaint --doc NAME...         the reference of functions, events, constants and 
   --no-rules            skip the Second Life specific checks (codes W40xx, E1104, E1106, E1107)
   --disable=CODE,...    never report these codes
   --stdin-name=NAME     the name shown for the script read from - (default: stdin.luau)
+  --definitions=DIR     check against the definitions of DIR instead of the built-in ones
   -A, --assert          check the $[CODE] markers written in the scripts' comments (tests)
   --codes               list every diagnostic code
   -V, --version         version, with the pinned sources (--version alone: the number)
@@ -368,6 +369,19 @@ python tools/import_examples.py --latest      # the corpus, from the head of eac
 ```
 
 Each takes `--ref` to go to a given commit.
+
+To check scripts against definitions that are not released yet, a branch of
+lsl-definitions for instance, write them to a directory and name it:
+
+```sh
+python tools/update_definitions.py --ref some-branch --out /tmp/next
+sluaint --definitions=/tmp/next script.luau
+sluaint --definitions=/tmp/next --doc ll.SomethingNew
+```
+
+`sluaint -V` and the JSON report then say which definitions were used. The
+directory must be in the layout this `sluaint` reads: a reference in a newer
+format is refused rather than misread.
 
 The safe syncs are merged without anyone: every refresh of the definitions
 and of the corpus that passes the tests, and the engine updates that change

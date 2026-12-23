@@ -49,6 +49,7 @@ Every code is explained in [Diagnostic codes](Diagnostic-codes).
 | `--no-rules` | skip the Second Life specific checks (codes `W40xx`, `E1104`, `E1106`, `E1107`) |
 | `--disable=CODE,...` | never report these codes |
 | `--stdin-name=NAME` | the name shown for the script read from `-` |
+| `--definitions=DIR` | check against the definitions of a directory instead of the built-in ones, to try what Linden Lab has not released yet: the files that `tools/update_definitions.py --out DIR` writes |
 | `-A`, `--assert` | check the `$[CODE]` markers written in the comments of the scripts (tests) |
 | `--codes` | list every diagnostic code |
 | `--doc NAME...` | the offline reference, see below |

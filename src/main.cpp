@@ -1,6 +1,8 @@
 // sluaint: a linter for Second Life SLua scripts.
+#include "definitions.h"
 #include "doc.h"
 #include "engine.h"
+#include "reference.h"
 #include "report.h"
 #include "util.h"
 
@@ -34,6 +36,8 @@ static const char kUsage[] =
     "  --no-rules            skip the Second Life specific checks (codes W40xx, E1104, E1106, E1107)\n"
     "  --disable=CODE,...    never report these codes\n"
     "  --stdin-name=NAME     the name shown for the script read from - (default: stdin.luau)\n"
+    "  --definitions=DIR     check against the definitions of DIR instead of the built-in ones:\n"
+    "                        the files that tools/update_definitions.py --out DIR writes\n"
     "  -A, --assert          check the $[CODE] markers written in the scripts' comments (tests)\n"
     "  --codes               list every diagnostic code (with --json: as data)\n"
     "  -V, --version         version, with the pinned sources (--version alone: the number)\n"
@@ -87,7 +91,8 @@ int main(int argc, char** argv)
     std::string stdinName = "stdin.luau";
     std::vector<std::string> paths;
     std::vector<std::string> docNames;
-    bool onlyPaths = false, doc = false;
+    bool onlyPaths = false, doc = false, showLongVersion = false;
+    std::string definitions;
 
     for (int i = 1; i < argc; ++i)
     {
@@ -110,10 +115,7 @@ int main(int argc, char** argv)
             return 0;
         }
         else if (arg == "-V")
-        {
-            say(longVersion());
-            return 0;
-        }
+            showLongVersion = true; // after the options: it names the definitions in use
         else if (arg == "--strict")
             strict = true;
         else if (arg == "--json")
@@ -151,10 +153,26 @@ int main(int argc, char** argv)
         }
         else if (arg.compare(0, 13, "--stdin-name=") == 0 && arg.size() > 13)
             stdinName = arg.substr(13);
+        else if (arg.compare(0, 14, "--definitions=") == 0 && arg.size() > 14)
+            definitions = arg.substr(14);
         else
             return usageError("unknown option '" + arg + "'");
     }
 
+    if (!definitions.empty())
+    {
+        // before anything reads the definitions: they are parsed once, on first use
+        std::string error;
+        if (!useDefinitionsDirectory(definitions, error))
+            return usageError(error);
+        if (!Reference::get().error.empty())
+            return usageError(definitionsDirectory() + ": " + Reference::get().error);
+    }
+    if (showLongVersion)
+    {
+        say(longVersion());
+        return 0;
+    }
     if (listCodes)
     {
         say(codesReport(json));

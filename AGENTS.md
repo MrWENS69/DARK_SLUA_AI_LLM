@@ -19,7 +19,8 @@ private project.
 | `src/rules.cpp`, `rules.h` | The Second Life specific rules, on the syntax tree and the inferred types. One comment per rule names the fact and its source. |
 | `src/bytecode.cpp` | Loads the compiled script in a VM and reads the line table of each function (`W4001`). |
 | `src/diagnostics.cpp` | The table of codes: code, name, severity, one-line meaning. |
-| `src/reference.cpp`, `json.cpp` | The embedded `slua_doc.json`, parsed on first use: index parameters, option tables, event names. |
+| `src/definitions.cpp` | The definitions in use: the embedded ones, or the files of the directory given with `--definitions`. |
+| `src/reference.cpp`, `json.cpp` | `slua_doc.json`, parsed on first use: index parameters, option tables, event names. |
 | `src/doc.cpp` | `sluaint --doc`. |
 | `src/report.cpp` | Text and JSON reports, the assertion markers of `-A`. |
 | `sluaint/` | The Python launcher (`launcher.py`) and the version (`_version.py`, read by CMake and by `pyproject.toml`). Standard library only. |

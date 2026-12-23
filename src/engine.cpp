@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "definitions.h"
 #include "reference.h"
 #include "rules.h"
 #include "util.h"
@@ -32,10 +33,6 @@
 #include <unordered_map>
 #include <unordered_set>
 
-extern const unsigned char sluaint_definitions[];
-extern const std::size_t sluaint_definitions_size;
-extern const unsigned char sluaint_definitions_newsolver[];
-extern const std::size_t sluaint_definitions_newsolver_size;
 
 namespace sluaint
 {
@@ -299,9 +296,7 @@ struct Engine::Impl
         );
         Luau::registerBuiltinGlobals(*frontend, frontend->globals);
 
-        std::string_view definitions = options.newSolver
-            ? std::string_view(reinterpret_cast<const char*>(sluaint_definitions_newsolver), sluaint_definitions_newsolver_size)
-            : std::string_view(reinterpret_cast<const char*>(sluaint_definitions), sluaint_definitions_size);
+        std::string_view definitions = definitionTypes(options.newSolver);
         Luau::LoadDefinitionFileResult loaded =
             frontend->loadDefinitionFile(frontend->globals, frontend->globals.globalScope, definitions, "@sl-slua", false);
         if (!loaded.success)

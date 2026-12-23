@@ -28,7 +28,7 @@ Three environment variables change what the launcher does:
 | Variable | Effect |
 | --- | --- |
 | `SLUAINT_BINARY` | run this binary instead of a downloaded one |
-| `SLUAINT_NO_DOWNLOAD` | never use the network: run the cached binary, or fail when there is none |
+| `SLUAINT_NO_DOWNLOAD` | never use the network: run the cached binary, or fail when there is none. The option `--no-download` does the same for one run |
 | `SLUAINT_REPO` | take the releases from another repository (`owner/name`), for a fork |
 
 ## The binary itself

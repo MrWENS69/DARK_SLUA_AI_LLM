@@ -505,7 +505,8 @@ def main(argv=None):
                         help="write the files even when the new definitions hold much less than the current ones")
     parser.add_argument("--from-dir", metavar="DIR", help="a local checkout of %s instead of a download" % REPO)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file would change")
-    parser.add_argument("--out", default=str(OUT), help=argparse.SUPPRESS)
+    parser.add_argument("--out", default=str(OUT), metavar="DIR",
+                        help="write the files to DIR instead of definitions/, to try them with sluaint --definitions=DIR")
     args = parser.parse_args(argv)
     out = pathlib.Path(args.out)
 

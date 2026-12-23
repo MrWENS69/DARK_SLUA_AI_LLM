@@ -1,5 +1,7 @@
 #include "report.h"
 
+#include "definitions.h"
+
 #include "util.h"
 
 #include <algorithm>
@@ -60,7 +62,8 @@ std::string jsonReport(const Run& run, const Options& options)
     out += "  \"sluaint\": " + jsonString(versionString()) + ",\n";
     out += "  \"engine\": {\"source\": \"secondlife/slua\", \"commit\": " + jsonString(SLUAINT_ENGINE_COMMIT) +
            ", \"luau\": " + jsonString(SLUAINT_LUAU_VERSION) + "},\n";
-    out += "  \"definitions\": {\"source\": \"secondlife/lsl-definitions\", \"commit\": " + jsonString(SLUAINT_DEFINITIONS_COMMIT) + "},\n";
+    out += "  \"definitions\": {\"source\": \"secondlife/lsl-definitions\", \"commit\": " + jsonString(definitionsCommit()) +
+           (definitionsDirectory().empty() ? "" : ", \"directory\": " + jsonString(definitionsDirectory())) + "},\n";
     out += "  \"options\": {\"mode\": " + jsonString(modeName(options.mode)) + ", \"solver\": " +
            jsonString(options.newSolver ? "new" : "old") + ", \"lint\": " + (options.lint ? "true" : "false") +
            ", \"rules\": " + (options.rules ? "true" : "false") + ", \"strict\": " + (run.strict ? "true" : "false") + ", \"disabled\": [";
@@ -171,7 +174,8 @@ const char* versionString()
 std::string longVersion()
 {
     return std::string("sluaint ") + SLUAINT_VERSION + "\n" + "engine: secondlife/slua " + SLUAINT_ENGINE_COMMIT + " (Luau " +
-           SLUAINT_LUAU_VERSION + ")\n" + "definitions: secondlife/lsl-definitions " + SLUAINT_DEFINITIONS_COMMIT + "\n";
+           SLUAINT_LUAU_VERSION + ")\n" + "definitions: secondlife/lsl-definitions " + definitionsCommit() +
+           (definitionsDirectory().empty() ? "" : " (from " + definitionsDirectory() + ")") + "\n";
 }
 
 } // namespace sluaint
