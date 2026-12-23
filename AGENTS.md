@@ -33,7 +33,7 @@ private project.
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop (`SKILL.md`), the verified facts (`slua-for-ai.md`), the patterns and the testing guide, whose every SLua block is linted by the tests, the code table, templates. |
 | `wiki/` | The pages of the GitHub wiki, one Markdown file per page, published by `wiki.yml` when they change on main or when a page is saved in the wiki itself. The folder is the whole wiki: an edit made in the web interface is replaced. `tests/test_wiki.py` checks the links, that every option is documented and that each code a page names is the one the checker reports. |
 | `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `wiki.yml` (publishes `wiki/`), `prune-branches.yml` (removes the branch of a pull request that is over), `dependabot-auto-merge.yml`. |
-| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `next-release.sh` (which tag a commit of main gets), `prune-branches.sh` (which branches go), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
+| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `sync-automerge.sh` (which pull request is merged by itself: only one opened by the sync app, that changes nothing but what a sync writes), `next-release.sh` (which tag a commit of main gets), `prune-branches.sh` (which branches go), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
 
 ## Build and test
 
@@ -142,7 +142,10 @@ failure of one as a bug of the first order.
   request, so the syncs open theirs as the sync app of the repository (the
   secrets `SYNC_APP_ID` and `SYNC_APP_PRIVATE_KEY`; its token may open a pull
   request and nothing else) and the workflow approves with its own identity.
-  Without the app they wait for a maintainer. The daily `identity` job of
+  Without the app they wait for a maintainer. `.github/sync-automerge.sh`
+  never merges a pull request opened by a person, nor one that changes
+  anything outside `definitions/`, `engine/VERSION.txt`, `tests/corpus/` and
+  the two generated tables of codes. The daily `identity` job of
   `update-definitions.yml` fails when the app stopped working. An engine
   update that changes a report always waits: read the diff of the
   `.expected` files.
