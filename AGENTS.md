@@ -11,7 +11,8 @@ private project.
 | Path | Role |
 | --- | --- |
 | `CMakeLists.txt`, `cmake/embed.cmake` | The build. Downloads secondlife/slua at the pinned commit (SHA-256 checked), embeds the files of `definitions/` in the binary as byte arrays. |
-| `engine/VERSION.txt` | The pin of the engine: commit of secondlife/slua, SHA-256 of its source archive, Luau version. |
+| `engine/VERSION.txt` | The pin of the engine: commit of secondlife/slua, SHA-256 of its source archive, Luau version. Written by `tools/update_engine.py`. |
+| `engine/FACTS.json` | The facts of the SLua runtime that the rules and the skill rely on, each with the source file and the text that states it. Checked against the pinned sources by the tests. |
 | `definitions/` | Linden Lab's definitions. `secondlife.d.luau` and `secondlife_newsolver.d.luau` are verbatim; `slua_doc.json` is generated (the reference of `--doc` and the data of the rules); `VERSION.txt` names the commit. Never hand-edited. |
 | `src/main.cpp` | The command line: options, files and directories, exit status. |
 | `src/engine.cpp`, `engine.h` | One script through the SLua front end: syntax, compilation, types, lints. Turns the checker's findings into diagnostics (`convert`), with the messages for LSL habits. |
@@ -23,13 +24,14 @@ private project.
 | `src/report.cpp` | Text and JSON reports, the assertion markers of `-A`. |
 | `sluaint/` | The Python launcher (`launcher.py`) and the version (`_version.py`, read by CMake and by `pyproject.toml`). Standard library only. |
 | `tools/update_definitions.py`, `miniyaml.py` | Refresh `definitions/` from secondlife/lsl-definitions. `miniyaml.py` reads the YAML subset those files use and refuses anything else. |
+| `tools/update_engine.py` | Moves `engine/VERSION.txt` to a commit of secondlife/slua (read with git, the archive hashed) and checks `engine/FACTS.json` against the new sources. |
 | `tools/import_examples.py` | Refreshes `tests/corpus/` from the commits pinned in it, and rewrites the `.expected` files (`--refresh-expected` only does that). |
 | `tools/gen_error_codes.py` | Regenerates `skills/slua-dev/references/error-codes.md` from `sluaint --codes --json`; holds the "what to do" of each code. |
 | `tests/scripts/` | The corpus with assertion markers. One folder per area: `core/`, `rules/`, `cli/`. |
 | `tests/corpus/` | Third-party scripts, byte for byte, with `.expected` reports. Generated, never hand-edited. |
 | `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop, the verified facts, the code table, templates. |
-| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), `update-definitions.yml` (daily sync, opens a pull request), `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), `update-definitions.yml` and `update-engine.yml` (daily syncs with Linden Lab's repositories; each opens a pull request through `.github/open-sync-pr.sh`), `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
 
 ## Build and test
 
@@ -99,10 +101,20 @@ rebuild, run the tests, and commit the files that changed with a message that
 names the lsl-definitions commit. The daily workflow does it and opens the
 pull request.
 
-To move the engine, change the three values of `engine/VERSION.txt` (the
-SHA-256 is the one of
-`https://github.com/secondlife/slua/archive/<commit>.tar.gz`), rebuild, run
-the tests, refresh the `.expected` files and read their diff.
+The engine moves the same way: `python tools/update_engine.py` (or
+`--ref <sha>`) rewrites `engine/VERSION.txt`, then rebuild, run the tests,
+refresh the `.expected` files and read their diff. The daily workflow does it
+and says in its pull request whether anything `sluaint` reports changed.
+
+`engine/FACTS.json` is what makes an engine update safe: every rule that
+states something about the runtime (0 as an index is an error, an unknown
+event name is refused, a dictionary parameter is read option by option...)
+has an entry there with the source file and the lines that say so, and
+`tests/test_update_engine.py` checks them against the pinned sources. When
+an update changes one, the test fails with `FACT CHANGED: <id> (used by
+<code>)`: read the new source, then change the rule, its message, its corpus
+script and the skill, or the fact, so that they say what the runtime now
+does. A new rule about the runtime adds its fact.
 
 ## Third-party examples
 

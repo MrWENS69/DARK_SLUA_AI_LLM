@@ -1,0 +1,187 @@
+name: Update engine
+
+# Every day: when secondlife/slua moved, move the pin of engine/VERSION.txt,
+# rebuild sluaint from the new sources, run the tests and open a pull request
+# that says what the update does:
+#
+# - nothing sluaint reports changed: the tests pass as they are;
+# - the reports changed: the tests pass once the .expected files of the
+#   third-party corpus are refreshed, and the pull request carries their diff;
+# - it needs work: the build or the tests fail, or a fact a rule relies on
+#   (engine/FACTS.json) no longer holds. The pull request is opened all the
+#   same: it is where the fix goes.
+#
+# A new pull request closes the older engine pull requests it supersedes.
+# Nothing reaches the default branch without review.
+
+on:
+  schedule:
+    - cron: "47 5 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit of secondlife/slua
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-engine          # a manual run never races the scheduled one
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      moved: ${{ steps.pin.outputs.moved }}
+      commit: ${{ steps.pin.outputs.commit }}
+      luau: ${{ steps.pin.outputs.luau }}
+      state: ${{ steps.verdict.outputs.state }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Move the pin
+        id: pin
+        env:
+          REF: ${{ inputs.ref || 'main' }}
+        run: |
+          python3 tools/update_engine.py --ref "$REF" --summary summary.json | tee summary.txt
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          summary = json.load(open("summary.json"))
+          print("moved=%s" % str(summary["moved"]).lower())
+          print("commit=%s" % summary["new"][:12])
+          print("luau=%s" % "".join(c for c in summary["luau"] if c.isdigit() or c == "."))
+          print("facts=%d" % len(summary["facts_changed"]))
+          PY
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.pin.outputs.moved == 'true'
+        with:
+          path: build
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/VERSION.txt', 'CMakeLists.txt', 'cmake/**') }}
+          restore-keys: |
+            build-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build with the new sources
+        id: build
+        if: steps.pin.outputs.moved == 'true'
+        continue-on-error: true
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSLUAINT_VERSION=engine-check 2>&1 | tail -20
+          cmake --build build --target sluaint --parallel 4 2>&1 | tail -60
+      - name: Tests, as they are
+        id: tests
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        env:
+          SLUAINT: build/sluaint
+          SLUAINT_REQUIRED: "1"
+        run: python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | tee tests.txt | tail -60
+      - name: Tests again, with the reports of the third-party corpus refreshed
+        id: refreshed
+        if: steps.build.outcome == 'success' && steps.tests.outcome == 'failure'
+        continue-on-error: true
+        env:
+          SLUAINT: build/sluaint
+          SLUAINT_REQUIRED: "1"
+        run: |
+          python3 tools/import_examples.py --refresh-expected
+          python3 tools/gen_error_codes.py
+          python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | tee tests-refreshed.txt | tail -60
+      - name: Verdict
+        id: verdict
+        if: steps.pin.outputs.moved == 'true'
+        env:
+          BUILD: ${{ steps.build.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          REFRESHED: ${{ steps.refreshed.outcome }}
+          FACTS: ${{ steps.pin.outputs.facts }}
+        run: |
+          if [ "$BUILD" != success ]; then state=broken
+          elif [ "$TESTS" = success ] && [ "$FACTS" = 0 ]; then state=unchanged
+          elif [ "$REFRESHED" = success ] && [ "$FACTS" = 0 ]; then state=reports
+          else state=broken
+          fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD tests=$TESTS refreshed=$REFRESHED facts_changed=$FACTS -> $state"
+          git diff --stat -- tests/corpus skills > corpus-diff.txt || true
+          git diff -- tests/corpus | head -n 300 >> corpus-diff.txt || true
+          touch tests.txt tests-refreshed.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.pin.outputs.moved == 'true'
+        with:
+          name: engine
+          path: |
+            engine/VERSION.txt
+            tests/corpus/**/*.expected
+            skills/slua-dev/references/error-codes.md
+            summary.txt
+            corpus-diff.txt
+            tests.txt
+            tests-refreshed.txt
+
+  pull-request:
+    needs: refresh
+    if: needs.refresh.outputs.moved == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write          # gh workflow run ci.yml on the branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.refresh.outputs.commit }}
+          LUAU: ${{ needs.refresh.outputs.luau }}
+          STATE: ${{ needs.refresh.outputs.state }}
+        run: |
+          # what comes from upstream (commit subjects, file names) stays out of the Markdown and of the shell
+          clean() { tr -cd '[:alnum:][:space:]_.,:;()+#/=<>*@%!?"|[]{}-' | head -c "$1"; }
+          title="engine: secondlife/slua ${COMMIT} (Luau ${LUAU})"
+          {
+            echo "Automated update of the engine pin to [secondlife/slua](https://github.com/secondlife/slua) at ${COMMIT}."
+            echo
+            case "$STATE" in
+              unchanged)
+                echo "**Nothing \`sluaint\` reports changed.** Built on Linux with the new sources, every test passes as it is, and every fact of \`engine/FACTS.json\` still holds." ;;
+              reports)
+                echo "**The reports changed.** Built on Linux with the new sources; the tests pass once the \`.expected\` files of the third-party corpus are refreshed, which this pull request does. Read their diff below: each new or lost line must be right." ;;
+              *)
+                echo "**This update needs work.** The build or the tests fail with the new sources, or a fact a rule relies on no longer holds (see \`FACT CHANGED\` below). The fix goes on this branch." ;;
+            esac
+            echo
+            echo '```'
+            clean 6000 < summary.txt
+            echo '```'
+            if [ -s corpus-diff.txt ]; then
+              echo
+              echo "What changed in the reports and in the generated files:"
+              echo
+              echo '```'
+              clean 12000 < corpus-diff.txt
+              echo '```'
+            fi
+            if [ "$STATE" = broken ]; then
+              echo
+              echo "The end of the test run:"
+              echo
+              echo '```'
+              cat tests-refreshed.txt tests.txt | tail -n 60 | clean 6000
+              echo '```'
+            fi
+            echo
+            echo "The CI run on this branch is dispatched by the workflow, since a pull request opened by GITHUB_TOKEN triggers none by itself."
+          } > body.md
+          case "$STATE" in
+            reports) title="$title (reports changed)" ;;
+            broken) title="$title (needs work)" ;;
+          esac
+          rm -f summary.txt corpus-diff.txt tests.txt tests-refreshed.txt
+          sh .github/open-sync-pr.sh engine "$COMMIT" "$title" body.md engine/VERSION.txt tests/corpus skills/slua-dev/references/error-codes.md
