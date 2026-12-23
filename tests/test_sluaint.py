@@ -1,0 +1,258 @@
+"""The sluaint binary: the corpus with its assertion markers, and the command line.
+
+The binary is looked up in SLUAINT, then in build/. Without one the tests are
+skipped, unless SLUAINT_REQUIRED=1 says that there must be one (the CI builds).
+"""
+
+import json
+import os
+import pathlib
+import re
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "tests" / "scripts"
+LINE = re.compile(r"^(?P<path>.+?):(?P<line>\d+):(?P<col>\d+): (?P<level>error|warning): \[(?P<code>[EW]\d{4})\] (?P<message>.+)$")
+SUMMARY = re.compile(r"^(\d+) file\(s\), (\d+) error\(s\), (\d+) warning\(s\)( -> FAIL)?$")
+MARKER = re.compile(r"\$\[([EW]\d{4})\]")
+
+
+def find_binary():
+    candidates = [os.environ.get("SLUAINT")]
+    for folder in ("build", "build/Release", "build/RelWithDebInfo", "build/Debug"):
+        for name in ("sluaint", "sluaint.exe"):
+            candidates.append(str(ROOT / folder / name))
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate):
+            return os.path.abspath(candidate)
+    return None
+
+
+BINARY = find_binary()
+
+
+def run(*args, stdin=None, cwd=ROOT):
+    """(exit code, stdout, stderr) of sluaint, the output decoded as UTF-8 and never translated."""
+    done = subprocess.run(
+        [BINARY] + [str(a) for a in args], input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=str(cwd), timeout=300
+    )
+    return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+
+
+class BinaryTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if BINARY is None:
+            if os.environ.get("SLUAINT_REQUIRED"):
+                raise AssertionError("no sluaint binary: build it, or set SLUAINT")
+            raise unittest.SkipTest("no sluaint binary: build it, or set SLUAINT")
+
+
+class CorpusTest(BinaryTestCase):
+    def test_every_marker_matches(self):
+        code, out, err = run("-A", "tests/scripts")
+        problems = [line for line in out.splitlines() if not line.endswith(": passed")]
+        self.assertEqual(problems, [], "\n" + out + err)
+        self.assertEqual(code, 0)
+        self.assertGreater(len(out.splitlines()), 5)
+
+    def test_a_wrong_marker_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = pathlib.Path(tmp) / "wrong.luau"
+            script.write_text('llSay(0, "x") -- $[W3007]\nlocal unused = 1\n', encoding="utf-8")
+            code, out, _ = run("-A", script)
+            self.assertEqual(code, 1)
+            self.assertIn("unexpected: ", out)
+            self.assertIn("[E1101]", out)
+            self.assertIn(":1: [W3007] was expected on this line", out)
+            self.assertIn("unexpected: %s:2:7: warning: [W3007]" % script, out)
+            self.assertTrue(out.rstrip().endswith("FAILED"))
+
+    def test_the_codes_of_sluaint_all_have_a_script(self):
+        """Every code that is not a plain Luau type error or lint is exercised by the corpus."""
+        _, out, _ = run("--codes", "--json")
+        codes = [entry["code"] for entry in json.loads(out)["codes"]]
+        marked = set()
+        for path in SCRIPTS.rglob("*"):
+            if path.is_file() and path.suffix in (".luau", ".slua", ".lua"):
+                marked.update(MARKER.findall(path.read_text(encoding="utf-8")))
+        own = [code for code in codes if code[1] in "14"]
+        self.assertEqual([code for code in own if code not in marked], [])
+        self.assertEqual([code for code in sorted(marked) if code not in codes], [])
+
+
+class CommandLineTest(BinaryTestCase):
+    def test_clean_script(self):
+        code, out, err = run("tests/scripts/cli/clean.slua")
+        self.assertEqual((code, out, err), (0, "1 file(s), 0 error(s), 0 warning(s)\n", ""))
+
+    def test_warning_passes_unless_strict(self):
+        code, out, _ = run("tests/scripts/cli/warn_only.luau")
+        self.assertEqual(code, 0)
+        lines = out.splitlines()
+        match = LINE.match(lines[0])
+        self.assertEqual(
+            (match["path"], match["line"], match["col"], match["level"], match["code"]),
+            ("tests/scripts/cli/warn_only.luau", "1", "7", "warning", "W3007"),
+        )
+        self.assertEqual(lines[1], "1 file(s), 0 error(s), 1 warning(s)")
+        code, out, _ = run("--strict", "tests/scripts/cli/warn_only.luau")
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("1 file(s), 0 error(s), 1 warning(s) -> FAIL\n"))
+
+    def test_error_fails(self):
+        code, out, _ = run("tests/scripts/cli/error.luau")
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            out,
+            "tests/scripts/cli/error.luau:1:1: error: [E1101] 'llSay' is not defined: "
+            "SLua functions live in the ll table, write ll.Say\n"
+            "1 file(s), 1 error(s), 0 warning(s) -> FAIL\n",
+        )
+
+    def test_directory_scan_is_sorted_and_takes_the_three_extensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "sub").mkdir()
+            (root / "node_modules").mkdir()
+            for name in ("b.luau", "a.slua", "sub/c.lua", "notes.txt", "types.d.luau", "node_modules/dep.luau"):
+                (root / name).write_text("local unused = 1\n", encoding="utf-8")
+            code, out, _ = run(".", cwd=root)
+            self.assertEqual(code, 0)
+            self.assertEqual([LINE.match(line)["path"] for line in out.splitlines()[:-1]], ["./a.slua", "./b.luau", "./sub/c.lua"])
+            self.assertEqual(out.splitlines()[-1], "3 file(s), 0 error(s), 3 warning(s)")
+
+    def test_quiet(self):
+        code, out, _ = run("-q", "tests/scripts/cli")
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "3 file(s), 1 error(s), 1 warning(s) -> FAIL\n")
+
+    def test_stdin(self):
+        code, out, _ = run("-", stdin=b'llSay(0, "x")\n')
+        self.assertEqual(code, 1)
+        self.assertTrue(out.startswith("stdin.luau:1:1: error: [E1101]"))
+        code, out, _ = run("--stdin-name=door.luau", "-", stdin=b"local x = 1\nprint(x)\n")
+        self.assertEqual((code, out), (0, "1 file(s), 0 error(s), 0 warning(s)\n"))
+
+    def test_crlf_and_utf8(self):
+        code, out, _ = run("-", stdin='local text = "h\u00e9llo \u2713"\r\nprint(text)\r\nllSay(0, text)\r\n'.encode("utf-8"))
+        self.assertEqual(code, 1)
+        self.assertTrue(out.startswith("stdin.luau:3:1: error: [E1101]"), out)
+
+    def test_disable(self):
+        code, out, _ = run("--disable=W3007,E1101", "tests/scripts/cli")
+        self.assertEqual((code, out), (0, "3 file(s), 0 error(s), 0 warning(s)\n"))
+        code, _, err = run("--disable=W9999", "tests/scripts/cli")
+        self.assertEqual(code, 2)
+        self.assertIn("unknown diagnostic code 'W9999'", err)
+
+    def test_no_lint_and_modes(self):
+        code, out, _ = run("--no-lint", "tests/scripts/cli/warn_only.luau")
+        self.assertEqual(out, "1 file(s), 0 error(s), 0 warning(s)\n")
+        source = b'local n = 0\nn = "text"\nprint(n)\n'
+        self.assertEqual(run("-", stdin=source)[1], "1 file(s), 0 error(s), 0 warning(s)\n")
+        code, out, _ = run("--mode=strict", "-", stdin=source)
+        self.assertIn("stdin.luau:2:5: warning: [W2001]", out)
+        self.assertEqual(run("--mode=nocheck", "-", stdin=b'll.Say("0", 1)\n')[1], "1 file(s), 0 error(s), 0 warning(s)\n")
+        # a comment in the script wins over the option
+        code, out, _ = run("--mode=strict", "-", stdin=b"--!nonstrict\n" + source)
+        self.assertEqual(out, "1 file(s), 0 error(s), 0 warning(s)\n")
+
+    def test_new_solver_runs(self):
+        code, out, _ = run("--solver=new", "tests/scripts/cli/error.luau")
+        self.assertEqual(code, 1)
+        self.assertIn("[E1101] 'llSay' is not defined", out)
+        code, out, _ = run("--solver=new", "tests/scripts/cli/clean.slua")
+        self.assertEqual((code, out), (0, "1 file(s), 0 error(s), 0 warning(s)\n"))
+
+    def test_json(self):
+        code, out, _ = run("--json", "--strict", "tests/scripts/cli", "missing.luau")
+        self.assertEqual(code, 2)
+        report = json.loads(out)
+        self.assertEqual(
+            sorted(report), ["definitions", "engine", "failures", "files", "ok", "options", "sluaint", "total"]
+        )
+        self.assertEqual(report["total"], {"files": 3, "errors": 1, "warnings": 1})
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["failures"], [{"path": "missing.luau", "error": "no such file or directory"}])
+        self.assertEqual(report["options"], {"mode": "nonstrict", "solver": "old", "lint": True, "strict": True, "disabled": []})
+        self.assertRegex(report["engine"]["commit"], "^[0-9a-f]{40}$")
+        self.assertRegex(report["definitions"]["commit"], "^[0-9a-f]{40}$")
+        by_path = {entry["path"]: entry for entry in report["files"]}
+        self.assertEqual(sorted(by_path), ["tests/scripts/cli/clean.slua", "tests/scripts/cli/error.luau", "tests/scripts/cli/warn_only.luau"])
+        self.assertEqual(by_path["tests/scripts/cli/clean.slua"], {"path": "tests/scripts/cli/clean.slua", "errors": 0, "warnings": 0, "messages": []})
+        message = by_path["tests/scripts/cli/error.luau"]["messages"][0]
+        self.assertEqual(
+            {key: message[key] for key in ("level", "code", "name", "line", "col", "end_line", "end_col")},
+            {"level": "error", "code": "E1101", "name": "UndefinedGlobal", "line": 1, "col": 1, "end_line": 1, "end_col": 6},
+        )
+        self.assertIn("ll.Say", message["message"])
+        code, out, _ = run("--json", "tests/scripts/cli/clean.slua")
+        self.assertEqual(code, 0)
+        self.assertTrue(json.loads(out)["ok"])
+
+    def test_codes(self):
+        code, out, _ = run("--codes")
+        self.assertEqual(code, 0)
+        listed = [line.split()[0] for line in out.splitlines()]
+        self.assertEqual(listed, sorted(listed))
+        self.assertEqual(len(listed), len(set(listed)))
+        self.assertIn("E1001", listed)
+        entries = json.loads(run("--codes", "--json")[1])["codes"]
+        self.assertEqual([entry["code"] for entry in entries], listed)
+        for entry in entries:
+            self.assertEqual(entry["level"], "error" if entry["code"].startswith("E") else "warning")
+            self.assertRegex(entry["name"], "^[A-Z][A-Za-z]+$")
+            self.assertTrue(entry["summary"].endswith("."), entry)
+
+    def test_version_and_help(self):
+        code, out, _ = run("--version")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"^\S+\n$")
+        code, out, _ = run("-V")
+        self.assertRegex(out, r"^sluaint \S+\nengine: secondlife/slua [0-9a-f]{40} \(Luau [0-9.]+\)\ndefinitions: secondlife/lsl-definitions [0-9a-f]{40}\n$")
+        engine = (ROOT / "engine" / "VERSION.txt").read_text(encoding="utf-8")
+        definitions = (ROOT / "definitions" / "VERSION.txt").read_text(encoding="utf-8")
+        self.assertIn(re.search(r"^Commit: (\w+)$", engine, re.M).group(1), out)
+        self.assertIn(re.search(r"^Commit: (\w+)$", definitions, re.M).group(1), out)
+        code, out, _ = run("--help")
+        self.assertEqual(code, 0)
+        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--disable=CODE", "--assert", "--codes", "Exit status"):
+            self.assertIn(option, out)
+
+    def test_usage_errors(self):
+        for args, text in ((["--frob"], "unknown option '--frob'"), ([], "give SLua scripts or directories")):
+            code, out, err = run(*args)
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn(text, err)
+        code, out, err = run("missing.luau")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("missing.luau: no such file or directory", err)
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out, err = run(tmp)
+            self.assertEqual(code, 2)
+            self.assertIn("no SLua script found", err)
+
+    def test_long_messages_stay_on_one_line(self):
+        code, out, _ = run("-", stdin=b"local t = { a = 1 }\nprint(ll.Sayy, t.b)\n")
+        for line in out.splitlines()[:-1]:
+            self.assertIsNotNone(LINE.match(line), line)
+            self.assertLess(len(line), 600)
+            self.assertNotIn("TRUNCATED", line)
+
+    def test_a_script_next_door_can_be_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "helper.luau").write_text("local helper = {}\nfunction helper.double(n: number): number\n    return n * 2\nend\nreturn helper\n", encoding="utf-8")
+            (root / "main.luau").write_text('local helper = require("./helper")\nprint(helper.double("4"))\nprint(helper.triple(1))\n', encoding="utf-8")
+            code, out, _ = run("main.luau", cwd=root)
+            self.assertEqual(code, 0)
+            self.assertIn("main.luau:2:21: warning: [W2001]", out)
+            self.assertIn("main.luau:3:7: warning: [W2003]", out)
+            self.assertNotIn("helper.luau:", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
