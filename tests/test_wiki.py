@@ -92,6 +92,8 @@ class PagesTest(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "wiki.yml").read_text(encoding="utf-8")
         self.assertIn("      - wiki/**\n", workflow)
         self.assertIn("cp wiki/*.md published/", workflow)
+        self.assertIn("\n  gollum:", workflow, "a page saved in the wiki must bring the pages of the repository back")
+        self.assertIn("ref: ${{ github.event.repository.default_branch }}", workflow)
         self.assertIn("wiki.yml", (ROOT / ".github" / "workflows" / "sync-automerge.yml").read_text(encoding="utf-8"))
 
     def test_the_install_command_is_the_one_of_the_readme(self):
