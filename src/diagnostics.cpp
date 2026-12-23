@@ -18,6 +18,7 @@ static const std::vector<CodeInfo> kCodes = {
     {"E1105", "GlobalUsedBeforeAssignment", Severity::Error, "Top-level code reads a global before the line that assigns it."},
     {"E1106", "UnknownEvent", Severity::Error, "LLEvents is given a name that is no SLua event: it raises an error."},
     {"E1107", "MethodStyleHandler", Severity::Error, "An event handler defined with ':' instead of '.': LLEvents refuses it."},
+    {"E1108", "ReadonlyLibrary", Severity::Error, "A field of a library table is assigned: these tables are read-only, it raises an error."},
 
     {"W2000", "TypeError", Severity::Warning, "A type error that has no code of its own."},
     {"W2001", "TypeMismatch", Severity::Warning, "A value of one type where another is expected."},

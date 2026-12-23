@@ -32,6 +32,7 @@ FIXES = {
     "E1105": "Move the assignment above the first use, or move the use into a function that runs later.",
     "E1106": "Use a name that `sluaint --doc LLSingleEventName LLMultiEventName` lists; there is no `state_entry`, the top-level code runs at start.",
     "E1107": "Write `function LLEvents.name(...)`, with a dot, or `LLEvents:on(\"name\", handler)`.",
+    "E1108": "Put your functions in a table of your own; `setmetatable({}, { __index = ll })` answers everything `ll` does and takes new fields. A global is assigned by its name, not through `_G`.",
     "W4001": "Move the top-level code (or the code of the function named) into smaller functions, or the long comment, string or nested function out of it. A script under 256 lines is never concerned.",
     "W4002": "Fix the key: `sluaint --doc ll.HTTPRequest` lists the options of a dictionary parameter.",
     "W4003": "Add the handler, `LLEvents:on(\"listen\", ...)`, or remove the request.",

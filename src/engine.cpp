@@ -678,7 +678,8 @@ struct Engine::Impl
                 context.source = module;
                 Luau::ModulePtr typed = analyzed ? frontend->moduleResolver.getModule(path) : nullptr;
                 context.module = typed.get();
-                context.llReassigned = facts.globalWrites.count("ll") != 0;
+                for (const auto& [name, writes] : facts.globalWrites)
+                    context.assignedGlobals.insert(name);
                 checkRules(context, found);
             }
             std::optional<std::string> bytecode = compile(source, found);
@@ -687,12 +688,14 @@ struct Engine::Impl
         }
 
         // What a rule says in Second Life's terms replaces what the checker says about the same construct.
-        std::unordered_set<unsigned> eventLines, indexLines;
+        std::unordered_set<unsigned> eventLines, indexLines, readonlyLines;
         for (const Diagnostic& d : found)
             if (d.code == "E1106" || d.code == "E1107")
                 eventLines.insert(d.line);
             else if (d.code == "E1104")
                 indexLines.insert(d.line);
+            else if (d.code == "E1108")
+                readonlyLines.insert(d.line);
         found.erase(
             std::remove_if(
                 found.begin(), found.end(),
@@ -702,6 +705,8 @@ struct Engine::Impl
                     if (eventLines.count(d.line) && (typeFinding || d.code == "E1102"))
                         return true;
                     if (indexLines.count(d.line) && typeFinding)
+                        return true;
+                    if (readonlyLines.count(d.line) && (typeFinding || d.code == "E1102" || d.code == "E1103"))
                         return true;
                     return options.disabled.count(d.code) != 0;
                 }

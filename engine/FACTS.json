@@ -115,6 +115,29 @@
       ]
     },
     {
+      "id": "library-is-read-only",
+      "used-by": ["E1108", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "Every table of the library, and the table of the globals, is read-only for a script: writing one of its fields raises an error. Assigning a global by its name works, since a script has a table of globals of its own.",
+      "file": "VM/src/linit.cpp",
+      "contains": [
+        "// set all libraries to read-only",
+        "lua_setreadonly(L, -1, true);",
+        "// set globals to readonly and activate safeenv since the env is immutable",
+        "// create new global table that proxies reads to original table"
+      ]
+    },
+    {
+      "id": "scripts-are-sandboxed",
+      "used-by": ["E1108"],
+      "statement": "The environment of the scripts of the SLua executor is sandboxed.",
+      "file": "Executor/src/Executor.cpp",
+      "contains": [
+        "// Protect core libraries and metatables from modification",
+        "luaL_sandbox(L);",
+        "luaL_sandboxthread(clone_base);"
+      ]
+    },
+    {
       "id": "harness-manager-api",
       "used-by": ["src/runner.cpp", "runner/sluatest.luau"],
       "statement": "The harness of the SLua sources gives a manager script an object with spawn, define, step, run_for, run_until_idle and time, and each script a handle with post, sleep, fault, used_memory, reset, remove and stats.",

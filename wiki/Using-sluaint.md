@@ -48,7 +48,7 @@ Every code is explained in [Diagnostic codes](Diagnostic-codes).
 | `--mode=MODE` | type checking of a script that does not choose: `nonstrict` (default), `strict` or `nocheck` |
 | `--solver=NAME` | Luau type solver: `old` (default, as in the official editor tooling) or `new` |
 | `--no-lint` | skip the Luau lints (codes `W30xx`) |
-| `--no-rules` | skip the Second Life specific checks (codes `W40xx`, `E1104`, `E1106`, `E1107`) |
+| `--no-rules` | skip the Second Life specific checks (codes `W40xx`, `E1104`, `E1106`, `E1107`, `E1108`) |
 | `--disable=CODE,...` | never report these codes |
 | `--stdin-name=NAME` | the name shown for the script read from `-` |
 | `--definitions=DIR` | check against the definitions of a directory instead of the built-in ones, to try what Linden Lab has not released yet: the files that `tools/update_definitions.py --out DIR` writes |

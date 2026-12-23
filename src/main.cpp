@@ -37,7 +37,7 @@ static const char kUsage[] =
     "                        --!nocheck comment: nonstrict (default), strict or nocheck\n"
     "  --solver=NAME         Luau type solver: old (default, as in the official editor tooling) or new\n"
     "  --no-lint             skip the Luau lints (codes W30xx)\n"
-    "  --no-rules            skip the Second Life specific checks (codes W40xx, E1104, E1106, E1107)\n"
+    "  --no-rules            skip the Second Life specific checks (codes W40xx, E1104, E1106 to E1108)\n"
     "  --disable=CODE,...    never report these codes\n"
     "  --stdin-name=NAME     the name shown for the script read from - (default: stdin.luau)\n"
     "  --definitions=DIR     check against the definitions of DIR instead of the built-in ones:\n"
