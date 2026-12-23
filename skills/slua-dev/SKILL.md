@@ -25,7 +25,11 @@ compiles and runs but very likely does not do what was meant.
    `sluaint --doc ll.HTTPRequest`, `sluaint --doc llSetTimerEvent` (the LSL
    name works, and says what replaced it), `sluaint --doc listen` (an event
    and the parameters of its handler), `sluaint --doc PRIM_` (a prefix lists
-   the names), `sluaint --doc lljson.` (a library).
+   the names), `sluaint --doc lljson.` (a library). Before using a function
+   you have not used yet, read `sluaint --doc NAME --examples` (real uses,
+   from published scripts) and `sluaint --doc NAME --notes` (its caveats:
+   throttles, limits, what fails silently). The notes were written for LSL:
+   keep what they say about the function, not about counting from 0.
 3. **Write the script** following the rules below. Start from a file of
    `templates/` when one fits, and from the blocks of
    `references/patterns.md` for its parts. Put `--!strict` on the first line and annotate

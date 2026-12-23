@@ -2,8 +2,8 @@
 
 The code of this repository is licensed under the Apache License, Version 2.0
 (see `LICENSE`). The material listed here is not: it keeps the license of its
-source. The first two sections apply to every `sluaint` binary and to the
-release archives, which ship this file; the third only concerns the test
+source. The first four sections apply to every `sluaint` binary and to the
+release archives, which ship this file; the last one only concerns the test
 corpus, which is neither in the binaries nor in the Python package.
 
 ## SLua, Luau and Lua: MIT License
@@ -84,6 +84,42 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Examples of `sluaint --doc --examples`: MIT License and CC0 1.0
+
+File: `examples/slua_examples.json`, embedded in every binary. Short excerpts,
+unchanged, of the scripts of the test corpus described in the last section
+(all of its sources but `slua-conformance`), taken by
+`tools/build_examples.py`. Each excerpt is stored, and shown, with the script
+it comes from, its repository, the commit, its license and its copyright
+holder. The excerpts of the pages of Linden Lab's guide and of
+`read-notecard-sync` are in the public domain (CC0 1.0). The others are under
+the MIT License, whose text is the one reproduced in the first section, with
+these copyright notices:
+
+- Copyright (c) 2025 Suzanna Linn
+- Copyright (c) 2025 Martin "Nexii" Pitt
+- Copyright (c) 2025 Liam Hoffen
+- Copyright (c) 2025 beachsoft02
+- Copyright (c) 2026 Five
+
+## Notes of `sluaint --doc --notes`: CC BY-SA 3.0 and CC BY 4.0
+
+File: `examples/slua_notes.json`, embedded in every binary.
+`tools/build_examples.py` extracts it from the reference that Linden Lab
+publishes in [secondlife/create](https://github.com/secondlife/create), at the
+commit the file names.
+
+Content adapted from the [Second Life Wiki](https://wiki.secondlife.com/),
+copyright Linden Research, Inc. and its contributors, licensed under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); the pages
+that do not come from the wiki are documentation of Linden Research, Inc.
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each entry
+names its page and the license that applies. Changes: the introduction, the
+caveats and the notes are extracted from the pages as plain text; the links
+are reduced to their text and the code blocks are left out. This file stays
+under those licenses: it is data that the binary shows, and no part of the
+code of `sluaint` derives from it.
 
 ## Test corpus: MIT License and CC0 1.0
 

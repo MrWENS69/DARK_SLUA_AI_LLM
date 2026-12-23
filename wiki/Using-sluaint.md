@@ -51,6 +51,8 @@ Every code is explained in [Diagnostic codes](Diagnostic-codes).
 | `--stdin-name=NAME` | the name shown for the script read from `-` |
 | `--definitions=DIR` | check against the definitions of a directory instead of the built-in ones, to try what Linden Lab has not released yet: the files that `tools/update_definitions.py --out DIR` writes |
 | `-A`, `--assert` | check the `$[CODE]` markers written in the comments of the scripts (tests) |
+| `--examples` | with `--doc`: real uses of the name, taken from published scripts |
+| `--notes` | with `--doc`: the caveats and notes of Linden Lab's reference page |
 | `--codes` | list every diagnostic code |
 | `--doc NAME...` | the offline reference, see below |
 | `-V`, `--version` | the version, with the sources it was built from |
@@ -98,6 +100,19 @@ ll.GetSubString(src: string, start_index: number, end_index: number): string
 
 Put `--doc` last: every argument after it is a name. `--json --doc NAME`
 gives the same as data.
+
+A card ends with what more there is to read:
+
+| Command | Adds |
+| --- | --- |
+| `sluaint --doc ll.HTTPRequest --examples` | up to three real uses, from published scripts, each with its source and its license |
+| `sluaint --doc ll.HTTPRequest --notes` | the caveats and notes of Linden Lab's page: throttles, limits, what fails silently |
+
+The examples are only taken from lines `sluaint` reports nothing about.
+Linden Lab has not written the SLua pages of its reference yet: the notes
+are those of the LSL page of the same function, and say so. The function is
+the same in the simulator; what the page says about counting from 0, `TRUE`
+and `-1` is LSL's.
 
 ## In continuous integration
 

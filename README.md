@@ -201,6 +201,8 @@ AI assistants:
 sluaint [options] PATH...     check SLua scripts: files, directories (scanned for
                               *.luau, *.slua and *.lua), or - for standard input
 sluaint --doc NAME...         the reference of functions, events, constants and types
+sluaint --doc NAME --examples the same, with real uses taken from published scripts
+sluaint --doc NAME --notes    the same, with the caveats and notes of Linden Lab's page
 
   --strict              warnings fail too
   --json                JSON on standard output instead of text (reports, --doc, --codes)
@@ -214,6 +216,8 @@ sluaint --doc NAME...         the reference of functions, events, constants and 
   --stdin-name=NAME     the name shown for the script read from - (default: stdin.luau)
   --definitions=DIR     check against the definitions of DIR instead of the built-in ones
   -A, --assert          check the $[CODE] markers written in the scripts' comments (tests)
+  --examples            with --doc: real uses of the name, taken from published scripts
+  --notes               with --doc: the caveats and notes of Linden Lab's reference page
   --codes               list every diagnostic code
   -V, --version         version, with the pinned sources (--version alone: the number)
 ```
@@ -268,6 +272,29 @@ Without an exact match, a prefix lists the matching names, sixty at most:
 `sluaint --doc PRIM_`, `sluaint --doc lljson.`. Put `--doc` last: every
 argument after it is a name.
 
+Two options add to a card what a signature does not say, and the card
+itself tells when there is something to show:
+
+- `--examples`: real uses of the name, up to three, taken from published
+  scripts (the examples of Linden Lab's SLua guide, Suzanna Linn's scripts,
+  community projects). Only lines `sluaint` reports nothing about are
+  taken, and each comes with its script, its repository and its license.
+  220 functions and events have some.
+- `--notes`: the introduction, the caveats and the notes of the page of
+  Linden Lab's reference: throttles, limits, what fails silently. Linden Lab
+  has not written the SLua pages yet, so the notes are those of the LSL page
+  of the same function, and say so: the function is the same in the
+  simulator, the way LSL counts and answers is not. 402 pages have some. The
+  SLua page takes over as soon as it says something.
+
+```
+$ sluaint --doc ll.HTTPRequest --examples
+...
+  examples, from published scripts (lines sluaint reports nothing about):
+    suzanna-linn/CLOCK.luau:77 (Suzanna-Linn/slua, MIT)
+      http_request_id = ll.HTTPRequest(url .. timeZone, {}, "")
+```
+
 JSON of `--doc`: `{"source", "commit", "date", "results": [{"query",
 "exact": bool, "matches": [ENTRY...]}]}`. An `ENTRY` has `name`, `kind`
 (`function`, `event`, `constant`, `type` or `removed`) and the fields of its
@@ -276,7 +303,12 @@ function `signature`, `args` (a list of `[name, type, tooltip]`), `return`,
 `tooltip`, and when they apply `overloads`, `url`, `lsl`, `sleep`, `energy`,
 `index-args` (positions from 0 of the parameters that count from 1),
 `index-return`, `deprecated` (`{"use", "reason"}`), `must-use`, `pure`,
-`requires-permission`, `experience`, `god-mode`.
+`requires-permission`, `experience`, `god-mode`. With `--examples`, a name
+that has some also has `examples`: a list of `{"source", "file", "line",
+"code", "repository", "commit", "license", "copyright"}`. With `--notes`, a
+name whose page has some also has `notes`: `{"page", "language" ("SLua" or
+"LSL"), "license", "sections": [{"heading", "text"}]}`, and the report has
+`notes_source`: `{"repository", "commit", "date", "attribution"}`.
 
 ## Building
 

@@ -245,7 +245,8 @@ class SyncAutomergeTest(Repository, unittest.TestCase):
     """.github/sync-automerge.sh: the only pull request merged without a person is a sync opened by the sync app."""
 
     SHA = "a" * 40
-    SYNC_FILES = "definitions/slua_doc.json\ntests/corpus/nexiitext5/NT5 Data Loader.luau.expected\nwiki/Diagnostic-codes.md\n"
+    SYNC_FILES = ("definitions/slua_doc.json\ntests/corpus/nexiitext5/NT5 Data Loader.luau.expected\nwiki/Diagnostic-codes.md\n"
+                  "examples/slua_examples.json\nexamples/slua_notes.json\n")
 
     def setUp(self):
         super().setUp()
@@ -302,7 +303,7 @@ class SyncAutomergeTest(Repository, unittest.TestCase):
 
     def test_a_pull_request_that_touches_anything_but_what_a_sync_writes_waits(self):
         for path in ("src/rules.cpp", ".github/workflows/release.yml", "sluaint/launcher.py", "tools/update_engine.py", "tests/test_sluaint.py",
-                     "engine/FACTS.json", "definitions.md", "wiki/Home.md", "CMakeLists.txt", "tests/corpusx/a.luau"):
+                     "engine/FACTS.json", "definitions.md", "wiki/Home.md", "CMakeLists.txt", "tests/corpusx/a.luau", "examples.md"):
             (self.answers / "files-1").write_text(self.SYNC_FILES + path + "\n", encoding="utf-8")
             self.assertLeft("changes %s, which no sync writes" % path)
         # on a later page too: a sync can rewrite hundreds of reports

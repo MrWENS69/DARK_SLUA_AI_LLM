@@ -107,6 +107,7 @@ jobs:
             tests/corpus/**/*.expected
             skills/slua-dev/references/error-codes.md
             wiki/Diagnostic-codes.md
+            examples/slua_examples.json
             summary.txt
             sync-diff.txt
             sync-tests.txt
@@ -186,4 +187,4 @@ jobs:
           fi
           rm -f summary.txt sync-diff.txt sync-tests.txt
           AUTOMERGE="$automerge" sh .github/open-sync-pr.sh definitions "$COMMIT" "$title" body.md \
-            definitions tests/corpus skills/slua-dev/references/error-codes.md wiki/Diagnostic-codes.md
+            definitions tests/corpus skills/slua-dev/references/error-codes.md wiki/Diagnostic-codes.md examples/slua_examples.json

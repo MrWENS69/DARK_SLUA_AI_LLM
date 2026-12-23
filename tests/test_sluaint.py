@@ -263,7 +263,7 @@ class CommandLineTest(BinaryTestCase):
         self.assertIn(re.search(r"^Commit: (\w+)$", definitions, re.M).group(1), out)
         code, out, _ = run("--help")
         self.assertEqual(code, 0)
-        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--no-lint", "--no-rules", "--disable=CODE", "--assert", "--codes", "--doc NAME", "--definitions=DIR", "Exit status"):
+        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--no-lint", "--no-rules", "--disable=CODE", "--assert", "--codes", "--doc NAME", "--definitions=DIR", "--examples", "--notes", "Exit status"):
             self.assertIn(option, out)
 
     def test_usage_errors(self):
@@ -307,7 +307,9 @@ class DocTest(BinaryTestCase):
         self.assertIn("  start_index: number - Starting codepoint index (inclusive). Supports negative indexing.", lines)
         self.assertIn("  index: start_index, end_index count from 1 (0 is an error, -1 is the last)", lines)
         self.assertIn("  LSL: llGetSubString", lines)
-        self.assertTrue(lines[-1].startswith("  https://"))
+        # the page, then what more there is to read about the name
+        self.assertTrue(lines[-2].startswith("  https://"))
+        self.assertRegex(lines[-1], r"^  more: .* with --(examples|notes)$")
 
     def test_spellings(self):
         first = run("--doc", "ll.Say")[1]
@@ -477,6 +479,77 @@ class DefinitionsDirectoryTest(BinaryTestCase):
         self.assertEqual((code, text), (2, ""))
         self.assertIn("the Second Life definitions did not load: ", err)
         self.assertIn("sluaint --definitions=DIR", (ROOT / "tools" / "update_definitions.py").read_text(encoding="utf-8"))
+
+
+class DocExamplesTest(BinaryTestCase):
+    """--doc --examples and --doc --notes: what the binary shows is what examples/ holds."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.examples = json.loads((ROOT / "examples" / "slua_examples.json").read_text(encoding="utf-8"))
+        cls.notes = json.loads((ROOT / "examples" / "slua_notes.json").read_text(encoding="utf-8"))
+
+    def test_a_card_says_what_there_is(self):
+        code, out, _ = run("--doc", "ll.HTTPRequest")
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"\n  more: \d examples? with --examples, [a-z, ]+ with --notes\n$")
+        self.assertNotIn("examples, from published scripts", out)
+        code, out, _ = run("--doc", "PUBLIC_CHANNEL")
+        self.assertNotIn("more:", out)
+
+    def test_examples_come_with_their_script_and_its_license(self):
+        code, out, _ = run("--doc", "ll.HTTPRequest", "--examples")
+        self.assertEqual(code, 0)
+        wanted = self.examples["examples"]["ll.HTTPRequest"]
+        self.assertIn("  examples, from published scripts (lines sluaint reports nothing about):\n", out)
+        for example in wanted:
+            source = self.examples["sources"][example["source"]]
+            self.assertIn("    %s/%s:%d (%s, %s)\n" % (example["source"], example["file"], example["line"], source["repository"], source["license"]), out)
+            for line in example["code"].split("\n"):
+                if line.strip():
+                    self.assertIn("      " + line + "\n", out)
+        self.assertEqual(run("--examples", "--doc", "ll.HTTPRequest")[1], out, "the option before or after --doc")
+        # an event, and a name nobody uses in the corpus
+        self.assertIn("LLEvents", run("--doc", "listen", "--examples")[1])
+        unused = next(name for name in json.loads((ROOT / "definitions" / "slua_doc.json").read_text(encoding="utf-8"))["functions"]
+                      if name.startswith("ll.") and name not in self.examples["examples"])
+        self.assertIn("  examples: none in the published scripts sluaint is tested on\n", run("--doc", unused, "--examples")[1])
+
+    def test_notes_say_that_they_were_written_for_lsl(self):
+        code, out, _ = run("--doc", "ll.HTTPRequest", "--notes")
+        self.assertEqual(code, 0)
+        entry = self.notes["notes"]["llHTTPRequest"]
+        self.assertEqual(entry["language"], "LSL")
+        self.assertIn("  notes, from Linden Lab's LSL reference page of llHTTPRequest (%s). The function is the same in the simulator, "
+                      "but the page was written for LSL" % entry["license"], out)
+        for section in entry["sections"]:
+            self.assertIn("    %s\n" % section["heading"], out)
+            self.assertIn("      " + section["text"].split("\n")[0] + "\n", out)
+        self.assertIn("notes, from Linden Lab's LSL reference page of llHTTPRequest", run("--doc", "llcompat.HTTPRequest", "--notes")[1])
+        self.assertIn("  notes: none on Linden Lab's reference page\n", run("--doc", "lljson.decode", "--notes")[1])
+
+    def test_as_data(self):
+        code, out, _ = run("--json", "--doc", "ll.HTTPRequest", "listen", "--examples", "--notes")
+        self.assertEqual(code, 0)
+        report = json.loads(out)
+        self.assertEqual(report["notes_source"], self.notes["source"])
+        function = report["results"][0]["matches"][0]
+        self.assertEqual(function["notes"], self.notes["notes"]["llHTTPRequest"])
+        for shown, stored in zip(function["examples"], self.examples["examples"]["ll.HTTPRequest"]):
+            source = self.examples["sources"][stored["source"]]
+            self.assertEqual(shown, dict(stored, repository=source["repository"], commit=source["commit"], license=source["license"], copyright=source["copyright"]))
+        self.assertEqual(len(report["results"][1]["matches"][0]["examples"]), len(self.examples["examples"]["listen"]))
+        plain = json.loads(run("--json", "--doc", "ll.HTTPRequest")[1])
+        self.assertNotIn("notes_source", plain)
+        self.assertNotIn("examples", plain["results"][0]["matches"][0])
+        self.assertNotIn("notes", plain["results"][0]["matches"][0])
+
+    def test_the_options_go_with_doc(self):
+        for option in ("--examples", "--notes"):
+            code, out, err = run(option, "tests/scripts")
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("--examples and --notes go with --doc", err)
 
 
 if __name__ == "__main__":

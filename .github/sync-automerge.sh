@@ -11,8 +11,8 @@
 #     sync app. One opened by a person is never merged here, whatever its branch and its labels;
 #   - it carries the label automerge, which a sync puts on what is safe;
 #   - it is one commit, the one CI ran on;
-#   - it only changes what a sync writes: definitions/, engine/VERSION.txt, tests/corpus/ and the
-#     two generated tables of codes. A pull request that touches code, a workflow, a tool or a test
+#   - it only changes what a sync writes: definitions/, engine/VERSION.txt, tests/corpus/,
+#     examples/ and the two generated tables of codes. A pull request that touches code, a workflow, a tool or a test
 #     is never merged here.
 #
 # Environment: GH_TOKEN (the token of the workflow), GH_REPO (owner/name), BASE (the default branch).
@@ -69,7 +69,7 @@ while [ "$page" -le 30 ]; do
   if [ -z "$files" ]; then
     break
   fi
-  outside=$(printf '%s\n' "$files" | grep -v -E '^(definitions/|tests/corpus/|engine/VERSION\.txt$|skills/slua-dev/references/error-codes\.md$|wiki/Diagnostic-codes\.md$)' | head -n 1 || true)
+  outside=$(printf '%s\n' "$files" | grep -v -E '^(definitions/|tests/corpus/|examples/|engine/VERSION\.txt$|skills/slua-dev/references/error-codes\.md$|wiki/Diagnostic-codes\.md$)' | head -n 1 || true)
   if [ -n "$outside" ]; then
     left "#$number changes $outside, which no sync writes"
   fi

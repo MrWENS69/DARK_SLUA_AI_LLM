@@ -39,6 +39,8 @@ static const char kUsage[] =
     "  --definitions=DIR     check against the definitions of DIR instead of the built-in ones:\n"
     "                        the files that tools/update_definitions.py --out DIR writes\n"
     "  -A, --assert          check the $[CODE] markers written in the scripts' comments (tests)\n"
+    "  --examples            with --doc: real uses of the name, taken from published scripts\n"
+    "  --notes               with --doc: the caveats and notes of Linden Lab's reference page\n"
     "  --codes               list every diagnostic code (with --json: as data)\n"
     "  -V, --version         version, with the pinned sources (--version alone: the number)\n"
     "  -h, --help            this text\n"
@@ -91,7 +93,7 @@ int main(int argc, char** argv)
     std::string stdinName = "stdin.luau";
     std::vector<std::string> paths;
     std::vector<std::string> docNames;
-    bool onlyPaths = false, doc = false, showLongVersion = false;
+    bool onlyPaths = false, doc = false, showLongVersion = false, docExamples = false, docNotes = false;
     std::string definitions;
 
     for (int i = 1; i < argc; ++i)
@@ -128,6 +130,10 @@ int main(int argc, char** argv)
             listCodes = true;
         else if (arg == "--doc")
             doc = true; // every name after it is looked up
+        else if (arg == "--examples")
+            docExamples = true;
+        else if (arg == "--notes")
+            docNotes = true;
         else if (arg == "--no-lint")
             options.lint = false;
         else if (arg == "--no-rules")
@@ -184,8 +190,14 @@ int main(int argc, char** argv)
             return usageError("--doc takes names only, after it: check scripts in another run");
         if (docNames.empty())
             return usageError("--doc needs a name: sluaint --doc ll.Say");
-        return showDoc(docNames, json);
+        DocOptions docOptions;
+        docOptions.json = json;
+        docOptions.examples = docExamples;
+        docOptions.notes = docNotes;
+        return showDoc(docNames, docOptions);
     }
+    if (docExamples || docNotes)
+        return usageError("--examples and --notes go with --doc: sluaint --doc ll.HTTPRequest --examples");
     if (paths.empty())
         return usageError("give SLua scripts or directories to check, or --doc NAME");
 
