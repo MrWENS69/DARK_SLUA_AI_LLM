@@ -12,11 +12,11 @@
 # Environment: GH_TOKEN (the token of the workflow), GITHUB_REF_NAME (the base branch), GITHUB_OUTPUT.
 #   AUTOMERGE=true   the sync is safe to merge once CI passed: the pull request gets the label
 #                    `automerge`, which sync-automerge.yml acts on
-#   AUTHOR_TOKEN     optional, the token of a maintainer (the secret AUTOMATION_TOKEN): the pull
-#                    request is opened under that identity. CI then starts on it like on any pull
-#                    request, and the workflows can approve it, which they cannot do for a pull
-#                    request of their own. Without it CI is dispatched on the branch and the pull
-#                    request waits for a maintainer.
+#   AUTHOR_TOKEN     optional, the token of another identity than the workflow's (the sync app of
+#                    the repository): the pull request is opened under that identity, so that the
+#                    workflow's own can approve it, which nobody can do for a pull request of
+#                    their own. Without it the pull request waits for a maintainer.
+#   CI_START_WAIT    seconds left to GitHub to start CI on such a pull request (default 30)
 set -e
 if [ "$#" -lt 5 ]; then
   echo "usage: sh .github/open-sync-pr.sh PREFIX ID TITLE BODY_FILE PATH..." >&2
@@ -72,7 +72,17 @@ else
   git push origin "$branch"
   if [ -n "$AUTHOR_TOKEN" ]; then
     url=$(GH_TOKEN="$AUTHOR_TOKEN" gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body")
+    # A pull request of another identity starts CI by itself. Should GitHub hold that run back, as
+    # it does for a pull request of the workflow's own token, CI is started on the branch: a sync
+    # never waits for somebody to press a button.
+    sleep "${CI_START_WAIT:-30}"
+    running=$(gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" --limit 10 --json status,conclusion \
+      --jq '[.[] | select(.status != "completed" or .conclusion == "success" or .conclusion == "failure")] | length') || running=0
+    if [ "$running" = 0 ]; then
+      gh workflow run ci.yml --ref "$branch" || echo "::warning::could not dispatch ci.yml on $branch, run it by hand"
+    fi
   else
+    echo "::warning::the pull request is opened by the workflow itself, which cannot approve it: it waits for a maintainer"
     url=$(gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body")
     gh workflow run ci.yml --ref "$branch" || echo "::warning::could not dispatch ci.yml on $branch, run it by hand"
   fi

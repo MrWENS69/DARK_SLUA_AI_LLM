@@ -6,8 +6,9 @@ name: Update definitions
 # sluaint reports changed, the reports changed (a function newly deprecated
 # shows up in the corpus, for instance), or it needs work. A new pull request
 # closes the older sync pull requests it supersedes. When the refresh is safe
-# the pull request is labelled automerge (see sync-automerge.yml); once it is
-# on the default branch, release.yml publishes it as the next patch version.
+# the pull request is labelled automerge and sync-automerge.yml merges it once
+# CI passed; once it is on the default branch, release.yml publishes it as the
+# next patch version.
 
 on:
   schedule:
@@ -25,6 +26,37 @@ concurrency:
   group: update-definitions          # a manual run never races the scheduled one
 
 jobs:
+  identity:
+    # The pull requests of the syncs are opened by the sync app of the repository (the secrets
+    # SYNC_APP_ID and SYNC_APP_PRIVATE_KEY). Checked every day, so that a key that stopped working
+    # is known before the day a sync needs it.
+    name: Identity of the sync pull requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      SYNC_APP_ID: ${{ secrets.SYNC_APP_ID }}
+    steps:
+      - name: Without the app, the pull requests of the syncs wait for a maintainer
+        if: env.SYNC_APP_ID == ''
+        run: echo "::notice::No sync app is configured (SYNC_APP_ID, SYNC_APP_PRIVATE_KEY) - the pull requests of the syncs are opened by the workflow itself and wait for a maintainer."
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        if: env.SYNC_APP_ID != ''
+        with:
+          client-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      - name: The app reads the pull requests of this repository
+        if: env.SYNC_APP_ID != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/pulls?per_page=1" --jq length > /dev/null
+          echo "The pull requests of the syncs are opened by ${SLUG}[bot]."
+
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -88,15 +120,29 @@ jobs:
       contents: write
       pull-requests: write
       actions: write          # gh workflow run ci.yml on the branch
+    env:
+      SYNC_APP_ID: ${{ secrets.SYNC_APP_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: definitions
+      # Nobody approves their own pull request: the sync app opens it, so that the workflow's own
+      # identity can approve it and merge it (sync-automerge.yml). The token can open a pull request
+      # and nothing else; it only exists when the repository has the secrets of the app.
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        if: env.SYNC_APP_ID != ''
+        continue-on-error: true          # without it the pull request is opened all the same, and waits
+        with:
+          client-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          AUTHOR_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          AUTHOR_TOKEN: ${{ steps.app.outputs.token }}
           COMMIT: ${{ needs.refresh.outputs.commit }}
           STATE: ${{ needs.refresh.outputs.state }}
         run: |

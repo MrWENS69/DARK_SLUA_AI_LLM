@@ -8,12 +8,13 @@ name: Sync auto-merge
 # one of their branches, checks that the pull request still is what the sync
 # opened (one commit, the head CI ran on), approves it and merges it.
 #
-# A workflow cannot approve a pull request it opened itself. So this only
-# merges when the sync workflows open theirs under the identity of a
-# maintainer: the repository secret AUTOMATION_TOKEN, a fine-grained token
-# with read and write access to the contents and the pull requests of this
-# repository. Without that secret the pull requests wait for a maintainer,
-# and this workflow says so and does nothing.
+# Nobody approves their own pull request, a workflow included. So the syncs
+# open theirs under another identity, the sync app of the repository (the
+# secrets SYNC_APP_ID and SYNC_APP_PRIVATE_KEY, a GitHub App that may open
+# pull requests here and nothing else), and this workflow approves and merges
+# with its own. The protection of the default branch stays whole: a pull
+# request, an approval, the checks. Without the app the pull requests are the
+# workflow's own: it says so and leaves them to a maintainer.
 #
 # A merge made with the token of a workflow starts no workflow, so the release
 # and the checks of the default branch are started from here.
@@ -69,7 +70,7 @@ jobs:
           author=$(echo "$pr" | jq -r .author.login)
           case "$author" in
             app/github-actions | "github-actions[bot]" | github-actions)
-              echo "::notice::#$number was opened by this workflow's own identity and cannot be approved by it: it waits for a maintainer. Set the secret AUTOMATION_TOKEN to have such pull requests merged automatically."
+              echo "::notice::#$number was opened by this workflow's own identity and cannot be approved by it: it waits for a maintainer. With the sync app configured (SYNC_APP_ID, SYNC_APP_PRIVATE_KEY) such pull requests are merged by themselves."
               exit 0 ;;
           esac
           if ! gh pr review "$number" --approve --body "Automatic sync: built and tested before it was opened, and CI passed on ${SHA}."; then
@@ -89,6 +90,6 @@ jobs:
           fi
           echo "merged #$number"
           # a merge made with this token starts no workflow: start what a push to the default branch starts
-          for workflow in release.yml ci.yml macos.yml wiki.yml; do
+          for workflow in release.yml ci.yml macos.yml wiki.yml prune-branches.yml; do
             gh workflow run "$workflow" --ref "$BASE" || echo "::warning::could not start $workflow on $BASE"
           done

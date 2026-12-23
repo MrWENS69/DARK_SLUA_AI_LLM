@@ -25,6 +25,7 @@ case "$1 $2" in
   "api repos/"*)
     name=$(echo "$2" | sed 's|^repos/[^/]*/[^/]*/branches/||; s|/|_|g')
     cat "$GH_ANSWERS/protected-$name" 2>/dev/null || echo false ;;
+  "run list") cat "$GH_ANSWERS/runs" 2>/dev/null || echo 0 ;;
   "pr create") echo "https://example.invalid/pull/7" ;;
   "pr view") echo "https://example.invalid/pull/5" ;;
 esac
@@ -53,7 +54,7 @@ class Repository:
         gh.write_text(FAKE_GH, encoding="utf-8")
         gh.chmod(0o755)
         self.env = dict(os.environ, PATH="%s%s%s" % (tmp / "bin", os.pathsep, os.environ["PATH"]), GH_LOG=str(self.log),
-                        GH_ANSWERS=str(self.answers), GH_TOKEN="workflow", GITHUB_REF_NAME="main",
+                        GH_ANSWERS=str(self.answers), GH_TOKEN="workflow", GITHUB_REF_NAME="main", CI_START_WAIT="0",
                         GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)
         self.env.pop("GITHUB_OUTPUT", None)
         self.git(self.origin, "init", "--quiet", "--bare", "--initial-branch", "main")
@@ -106,12 +107,26 @@ class OpenSyncPullRequestTest(Repository, unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("[workflow] pr edit https://example.invalid/pull/7 --add-label automerge", calls)
 
-    def test_with_a_maintainer_token_the_pull_request_is_theirs_and_ci_starts_by_itself(self):
-        code, out, calls = self.sync(AUTHOR_TOKEN="maintainer")
+    def test_with_another_identity_the_pull_request_is_its_own_and_ci_starts_by_itself(self):
+        (self.answers / "runs").write_text("1\n", encoding="utf-8")          # GitHub started CI on the pull request
+        code, out, calls = self.sync(AUTHOR_TOKEN="app")
         self.assertEqual(code, 0, out)
-        self.assertTrue([call for call in calls if call.startswith("[maintainer] pr create ")])
+        self.assertTrue([call for call in calls if call.startswith("[app] pr create ")])
         self.assertFalse([call for call in calls if "workflow run" in call])
-        self.assertEqual([call for call in calls if call.startswith("[maintainer]")], [call for call in calls if " pr create " in call])
+        self.assertNotIn("waits for a maintainer", out)
+        # the other identity opens the pull request and does nothing else
+        self.assertEqual([call for call in calls if call.startswith("[app]")], [call for call in calls if " pr create " in call])
+
+    def test_when_github_holds_that_ci_back_it_is_started_on_the_branch(self):
+        (self.answers / "runs").write_text("0\n", encoding="utf-8")
+        code, out, calls = self.sync(AUTHOR_TOKEN="app")
+        self.assertEqual(code, 0, out)
+        self.assertIn("[workflow] workflow run ci.yml --ref definitions/0123456789ab", calls)
+
+    def test_without_another_identity_the_pull_request_says_that_it_waits(self):
+        code, out, _calls = self.sync()
+        self.assertEqual(code, 0, out)
+        self.assertIn("::warning::the pull request is opened by the workflow itself", out)
 
     def test_the_older_pull_requests_of_the_same_kind_are_closed(self):
         (self.answers / "open").write_text("3\n4\n", encoding="utf-8")
@@ -223,11 +238,31 @@ class WorkflowsTest(unittest.TestCase):
         for name, prefix in (("update-definitions.yml", "definitions"), ("update-engine.yml", "engine"), ("update-corpus.yml", "corpus")):
             text = self.read(name)
             self.assertIn("sh .github/open-sync-pr.sh %s " % prefix, text, name)
-            self.assertIn("AUTHOR_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}", text, name)
+            self.assertIn("AUTHOR_TOKEN: ${{ steps.app.outputs.token }}", text, name)
+            # the token of the sync app: made in the job that opens the pull request and nowhere else,
+            # pinned, and able to open a pull request only
+            refresh, opening = text.split("\n  pull-request:\n")
+            self.assertEqual(opening.count("uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0"), 1, name)
+            self.assertNotIn("SYNC_APP_PRIVATE_KEY", refresh.split("\n  refresh:\n")[1], name)
+            for needed in ("client-id: ${{ secrets.SYNC_APP_ID }}", "private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}",
+                           "permission-contents: read", "permission-pull-requests: write", "if: env.SYNC_APP_ID != ''",
+                           "continue-on-error: true"):
+                self.assertIn(needed, opening, name)
             self.assertIn("AUTOMERGE=", text, name)
             self.assertIn("startsWith(github.event.workflow_run.head_branch, '%s/')" % prefix, self.read("sync-automerge.yml"))
         for name in ("update-definitions.yml", "update-engine.yml"):
             self.assertIn("sh .github/sync-check.sh ", self.read(name), name)
+
+    def test_the_identity_of_the_sync_pull_requests_is_checked_every_day(self):
+        text = self.read("update-definitions.yml")
+        identity = text.split("\n  identity:\n")[1].split("\n  refresh:\n")[0]
+        self.assertIn("permissions: {}", identity)
+        self.assertIn("uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0", identity)
+        self.assertNotIn("continue-on-error", identity, "a key that stopped working must fail the run")
+        for name in ("README.md", "AGENTS.md"):
+            document = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("SYNC_APP_ID", document, name)
+            self.assertNotIn("AUTOMATION_TOKEN", document, name)
 
     def test_only_a_sync_that_changes_nothing_merges_an_engine_update(self):
         text = self.read("update-engine.yml")
