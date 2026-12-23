@@ -7,9 +7,11 @@ import pathlib
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent
 sys.path.insert(0, str(HERE.parent / "tools"))
 import update_definitions as upd  # noqa: E402
 
@@ -194,6 +196,76 @@ class CommittedDefinitionsTest(unittest.TestCase):
         for name, entry in doc["functions"].items():
             for position in entry.get("index-args", []):
                 self.assertLess(position, len(entry["args"]), name)
+
+
+class PlausibleTest(unittest.TestCase):
+    """A refresh that guts the reference is refused: the automatic sync must never publish one."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (ROOT / "definitions" / "slua_doc.json").read_text(encoding="utf-8")
+
+    def changed(self, edit):
+        doc = json.loads(self.text)
+        edit(doc)
+        return upd.implausible(self.text, json.dumps(doc))
+
+    def test_the_committed_reference_measures_what_the_rules_read(self):
+        measures = upd._measures(json.loads(self.text))
+        self.assertGreater(measures["functions"], 1000)
+        self.assertGreater(measures["functions with an index parameter"], 20)
+        self.assertGreater(measures["events that carry several detections"], 5)
+        self.assertGreater(measures["option tables"], 10)
+        self.assertEqual(upd.implausible(self.text, self.text), [])
+        self.assertEqual(upd.implausible("", self.text), [])
+
+    def test_names_come_and_go(self):
+        def edit(doc):
+            for name in list(doc["functions"])[:40]:
+                del doc["functions"][name]
+            doc["functions"]["ll.BrandNew"] = {"signature": "ll.BrandNew()"}
+        self.assertEqual(self.changed(edit), [])
+
+    def test_a_section_that_shrinks_is_refused(self):
+        def edit(doc):
+            for name in list(doc["constants"])[:300]:
+                del doc["constants"][name]
+        self.assertEqual(len(self.changed(edit)), 1)
+        self.assertIn("constants: ", self.changed(edit)[0])
+
+    def test_losing_what_a_rule_reads_is_refused(self):
+        def no_index(doc):
+            for entry in doc["functions"].values():
+                entry.pop("index-args", None)
+        def no_multi(doc):
+            for entry in doc["events"].values():
+                entry.pop("multi", None)
+        def no_options(doc):
+            for entry in doc["types"].values():
+                if "definition" in entry:
+                    entry["definition"] = "any"
+        self.assertIn("functions with an index parameter: 0", self.changed(no_index)[0])
+        self.assertIn("events that carry several detections: 0", self.changed(no_multi)[0])
+        self.assertIn("option tables: 0", self.changed(no_options)[0])
+
+    def test_the_command_refuses_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp)
+            doc = json.loads(self.text)
+            for index in range(3000):
+                doc["constants"]["EXTRA_%d" % index] = {"type": "number"}
+            (out / "slua_doc.json").write_text(json.dumps(doc), encoding="utf-8")
+            before = (out / "slua_doc.json").read_bytes()
+            arguments = ["--from-dir", str(FIXTURE), "--out", str(out)]
+            with mock.patch.object(upd, "load_local", lambda directory: (fixture_files(), COMMIT, "2026-01-02")):
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(upd.main(arguments), 3)
+                self.assertIn("REFUSED", err.getvalue())
+                self.assertEqual((out / "slua_doc.json").read_bytes(), before)
+                self.assertFalse((out / "secondlife.d.luau").exists())
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    self.assertEqual(upd.main(arguments + ["--force"]), 0)
+                self.assertTrue((out / "secondlife.d.luau").exists())
 
 
 if __name__ == "__main__":

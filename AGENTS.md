@@ -31,7 +31,8 @@ private project.
 | `tests/corpus/` | Third-party scripts, byte for byte, with `.expected` reports. Generated, never hand-edited. |
 | `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop, the verified facts, the code table, templates. |
-| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), `update-definitions.yml` and `update-engine.yml` (daily syncs with Linden Lab's repositories) and `update-corpus.yml` (weekly refresh of the third-party corpus); each opens a pull request through `.github/open-sync-pr.sh`, `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `dependabot-auto-merge.yml`. |
+| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `next-release.sh` (which tag a commit of main gets), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
 
 ## Build and test
 
@@ -99,7 +100,9 @@ makes a missing binary a failure instead of a skip.
 Never edit `definitions/` by hand. Run `python tools/update_definitions.py`,
 rebuild, run the tests, and commit the files that changed with a message that
 names the lsl-definitions commit. The daily workflow does it and opens the
-pull request.
+pull request. The script refuses to write definitions that hold much less
+than the current ones (exit status 3): read what changed upstream, fix the
+script, and only use `--force` when the loss is real.
 
 The engine moves the same way: `python tools/update_engine.py` (or
 `--ref <sha>`) rewrites `engine/VERSION.txt`, then rebuild, run the tests,
@@ -115,6 +118,31 @@ an update changes one, the test fails with `FACT CHANGED: <id> (used by
 <code>)`: read the new source, then change the rule, its message, its corpus
 script and the skill, or the fact, so that they say what the runtime now
 does. A new rule about the runtime adds its fact.
+
+## The automatic syncs
+
+SLua is still changing, so the syncs are what keeps `sluaint` right; treat a
+failure of one as a bug of the first order.
+
+- Each sync workflow regenerates its files, runs `.github/sync-check.sh`
+  (build, tests as they are, then with the `.expected` files and the code
+  table regenerated) and opens its pull request through
+  `.github/open-sync-pr.sh`: branch `definitions/<commit>`, `engine/<commit>`
+  or `corpus/<id>`, title ending in `(reports changed)` or `(needs work)`
+  when that is the case, the older pull request of the same kind closed.
+- A pull request titled `(needs work)` is where the fix goes: push to its
+  branch. The sync leaves a branch somebody pushed to alone.
+- A sync is labelled `automerge` when it is safe: a refresh of the
+  definitions or of the corpus that passes the tests, an engine update that
+  changes no report and no fact. `sync-automerge.yml` merges those once CI
+  passed, when the repository has the secret `AUTOMATION_TOKEN` (see the
+  README); without it they wait for a maintainer. An engine update that
+  changes a report always waits: read the diff of the `.expected` files.
+- When a sync of the definitions or of the engine reaches `main`,
+  `release.yml` publishes the next patch version by itself
+  (`.github/next-release.sh`). That release is `main` as it is, so `main`
+  stays releasable at every commit: a feature that is not finished does not
+  land.
 
 ## Third-party examples
 
@@ -146,6 +174,11 @@ changed: check that the definitions and the engine followed.
   `main`, `release.yml` tags `vX.Y.Z`, builds and tests the five binaries and
   publishes them with `SHA256SUMS.txt`. The launcher downloads from there, so
   the asset names (`sluaint_<tag>_<platform>.zip`) are a contract.
+- The patch versions in between (`vX.Y.1`, `vX.Y.2`...) are the automatic
+  releases of the syncs: they have no ChangeLog entry and do not change
+  `_version.py`; the binaries report their tag. A release pull request
+  therefore sets a version above every existing tag, usually the next minor
+  one.
 
 ## Public repository rules
 

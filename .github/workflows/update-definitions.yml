@@ -1,14 +1,22 @@
 name: Update definitions
 
 # Every day: refresh definitions/ from secondlife/lsl-definitions, rebuild
-# sluaint with them, run the tests, and open a pull request when Linden Lab
-# changed something. A new pull request closes the older sync pull requests it
-# supersedes. Nothing reaches the default branch without review.
+# sluaint with them, run the tests and open a pull request when Linden Lab
+# changed something. The pull request says what the refresh does: nothing
+# sluaint reports changed, the reports changed (a function newly deprecated
+# shows up in the corpus, for instance), or it needs work. A new pull request
+# closes the older sync pull requests it supersedes. When the refresh is safe
+# the pull request is labelled automerge (see sync-automerge.yml); once it is
+# on the default branch, release.yml publishes it as the next patch version.
 
 on:
   schedule:
     - cron: "23 5 * * *"
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit of secondlife/lsl-definitions
+        default: main
 
 permissions:
   contents: read
@@ -22,6 +30,8 @@ jobs:
     timeout-minutes: 60
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
+      commit: ${{ steps.diff.outputs.commit }}
+      state: ${{ steps.check.outputs.state }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,7 +39,8 @@ jobs:
       - name: Refresh the definitions
         env:
           GITHUB_TOKEN: ${{ github.token }}      # api.github.com rate limit
-        run: python3 tools/update_definitions.py | tee summary.txt
+          REF: ${{ inputs.ref || 'main' }}
+        run: python3 tools/update_definitions.py --ref "$REF" | tee summary.txt
       - name: Detect changes (ignoring the lines that only carry the source commit)
         id: diff
         run: |
@@ -38,28 +49,34 @@ jobs:
             git checkout -- definitions
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
+            commit=$(sed -n 's/^Commit: \(.\{12\}\).*/\1/p' definitions/VERSION.txt)
+            if ! echo "$commit" | grep -Eq '^[0-9a-f]{12}$'; then
+              echo "::error::unexpected commit in definitions/VERSION.txt"; exit 1
+            fi
+            echo "commit=$commit" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.diff.outputs.changed == 'true'
         with:
           path: build
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/VERSION.txt', 'CMakeLists.txt', 'cmake/**') }}
+          restore-keys: |
+            build-${{ runner.os }}-${{ runner.arch }}-
       - name: Build and test with the new definitions
+        id: check
         if: steps.diff.outputs.changed == 'true'
-        env:
-          SLUAINT: build/sluaint
-          SLUAINT_REQUIRED: "1"
-        run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSLUAINT_VERSION=definitions-check
-          cmake --build build --target sluaint --parallel 4
-          python3 -m unittest discover -s tests -p 'test_*.py'
+        run: sh .github/sync-check.sh definitions-check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.diff.outputs.changed == 'true'
         with:
           name: definitions
           path: |
             definitions/
+            tests/corpus/**/*.expected
+            skills/slua-dev/references/error-codes.md
             summary.txt
+            sync-diff.txt
+            sync-tests.txt
 
   pull-request:
     needs: refresh
@@ -75,44 +92,51 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: definitions
-      - name: Commit on a branch and open the pull request
+      - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          AUTHOR_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          COMMIT: ${{ needs.refresh.outputs.commit }}
+          STATE: ${{ needs.refresh.outputs.state }}
         run: |
-          commit=$(sed -n 's/^Commit: \(.\{12\}\).*/\1/p' definitions/VERSION.txt)
-          if ! echo "$commit" | grep -Eq '^[0-9a-f]{12}$'; then
-            echo "::error::unexpected commit in definitions/VERSION.txt"; exit 1
-          fi
-          branch="definitions/${commit}"
-          if [ -n "$(gh pr list --head "$branch" --state all --json number --jq '.[].number')" ]; then
-            echo "a pull request for $branch is open or was closed: nothing to do"
-            exit 0
-          fi
-          # each sync is a full regeneration, so it supersedes the older ones, listed before it is opened.
-          # Only the bot's single commit is closed: a branch someone pushed a fix on is left alone
-          olds=$(gh pr list --base "${GITHUB_REF_NAME}" --state open --limit 30 --json number,headRefName,isCrossRepository,commits \
-            --jq '.[] | select(.isCrossRepository == false and (.headRefName | test("^definitions/")) and (.commits | length) == 1) | .number')
-          git push origin --delete "$branch" 2>/dev/null || true   # a branch left by a run that failed before its PR
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add definitions
-          git commit -m "definitions: sync with secondlife/lsl-definitions ${commit}"
-          git push origin "$branch"
+          # what comes from upstream (names, tooltips) stays out of the Markdown and of the shell
+          clean() { tr -cd '[:alnum:][:space:]_.,:;()+#/=<>*@%!?"|[]{}-' | head -c "$1"; }
+          title="definitions: sync with secondlife/lsl-definitions ${COMMIT}"
           {
-            echo "Automated refresh of \`definitions/\` from [secondlife/lsl-definitions](https://github.com/secondlife/lsl-definitions) at ${commit}."
+            echo "Automated refresh of \`definitions/\` from [secondlife/lsl-definitions](https://github.com/secondlife/lsl-definitions) at ${COMMIT}."
+            echo
+            case "$STATE" in
+              unchanged)
+                echo "**Nothing \`sluaint\` reports changed.** Built on Linux with the new definitions, every test passes as it is." ;;
+              reports)
+                echo "**The reports changed.** Built on Linux with the new definitions; the tests pass once the \`.expected\` files of the third-party corpus and the code table are regenerated, which this pull request does. Their diff is below." ;;
+              *)
+                echo "**This refresh needs work.** The build or the tests fail with the new definitions: the end of the run is below. The fix goes on this branch." ;;
+            esac
             echo
             echo '```'
-            # the names come from upstream: keep them out of the Markdown and of the shell
-            tr -cd '[:alnum:][:space:]_.,:()+-' < summary.txt | head -c 6000
+            clean 6000 < summary.txt
             echo '```'
-            echo
-            echo "Tested on Linux before this pull request was opened; the CI run on this branch is dispatched by the workflow, since a pull request opened by GITHUB_TOKEN triggers none by itself."
+            if [ -s sync-diff.txt ]; then
+              echo
+              echo "What changed in the reports and in the generated files:"
+              echo
+              echo '```'
+              clean 12000 < sync-diff.txt
+              echo '```'
+            fi
+            if [ "$STATE" = broken ]; then
+              echo
+              echo '```'
+              clean 6000 < sync-tests.txt
+              echo '```'
+            fi
           } > body.md
-          url=$(gh pr create --base "${GITHUB_REF_NAME}" --head "$branch" \
-            --title "definitions: sync with secondlife/lsl-definitions ${commit}" --body-file body.md)
-          gh workflow run ci.yml --ref "$branch" || echo "::warning::could not dispatch ci.yml on $branch, run it by hand"
-          for old in $olds; do
-            gh pr close "$old" --delete-branch --comment "Superseded by $url." ||
-              echo "::warning::could not close #$old or delete its branch, check it by hand"
-          done
+          automerge=true
+          if [ "$STATE" = broken ]; then
+            title="$title (needs work)"
+            automerge=false
+          fi
+          rm -f summary.txt sync-diff.txt sync-tests.txt
+          AUTOMERGE="$automerge" sh .github/open-sync-pr.sh definitions "$COMMIT" "$title" body.md \
+            definitions tests/corpus skills/slua-dev/references/error-codes.md

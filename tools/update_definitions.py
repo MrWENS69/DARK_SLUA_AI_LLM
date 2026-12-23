@@ -462,9 +462,47 @@ def summary(old_text, new_text):
     return "\n".join(lines)
 
 
+def _measures(doc):
+    """The sizes that tell whether a reference still holds what the rules of sluaint read in it."""
+    functions = doc.get("functions") or {}
+    events = doc.get("events") or {}
+    types = doc.get("types") or {}
+    return {
+        "functions": len(functions),
+        "events": len(events),
+        "constants": len(doc.get("constants") or {}),
+        "types": len(types),
+        "functions with an index parameter": sum(1 for entry in functions.values() if entry.get("index-args")),
+        "events that carry several detections": sum(1 for entry in events.values() if entry.get("multi")),
+        "option tables": sum(1 for entry in types.values() if str(entry.get("definition") or "").startswith("{")),
+    }
+
+
+def implausible(old_text, new_text):
+    """Why the new reference looks gutted next to the committed one; nothing when it does not.
+
+    Linden Lab adds to the library and now and then removes a name. A refresh that loses more than
+    a tenth of anything, or all of what a rule reads, means the format of the definitions changed
+    under this script: it must be read by a person, not published.
+    """
+    try:
+        old = _measures(json.loads(old_text)) if old_text else {}
+    except ValueError:
+        old = {}
+    new = _measures(json.loads(new_text))
+    reasons = []
+    for name, after in new.items():
+        before = old.get(name, 0)
+        if before and after * 10 < before * 9:
+            reasons.append("%s: %d, there were %d" % (name, after, before))
+    return reasons
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--ref", default="main", help="git ref of %s (default: main)" % REPO)
+    parser.add_argument("--force", action="store_true",
+                        help="write the files even when the new definitions hold much less than the current ones")
     parser.add_argument("--from-dir", metavar="DIR", help="a local checkout of %s instead of a download" % REPO)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file would change")
     parser.add_argument("--out", default=str(OUT), help=argparse.SUPPRESS)
@@ -485,6 +523,11 @@ def main(argv=None):
     if args.check:
         print("up to date" if not changed else "would change: " + ", ".join(changed))
         return 1 if changed else 0
+    reasons = implausible(old_doc, outputs["slua_doc.json"])
+    if reasons and not args.force:
+        print("REFUSED: the new definitions hold much less than the current ones (%s)." % "; ".join(reasons), file=sys.stderr)
+        print("Read what changed in %s, then fix this script or run it again with --force." % REPO, file=sys.stderr)
+        return 3
     out.mkdir(parents=True, exist_ok=True)
     for name in changed:
         _write(out / name, outputs[name])
