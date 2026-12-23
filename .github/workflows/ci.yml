@@ -9,10 +9,12 @@ on:
 permissions:
   contents: read
 
+# One run at a time per branch: a new push cancels the run of the previous one. On main every commit
+# has its own group instead, so that its run starts at once and always finishes: it is the one that
+# saves the build cache the pull requests start from.
 concurrency:
-  group: ci-${{ github.ref }}
-  # a run on main always finishes: it is the one that saves the build cache the pull requests start from
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   hygiene:
