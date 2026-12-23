@@ -1,7 +1,7 @@
 name: Retry release
 
-# A release waits for its five binaries, and GitHub often has no macOS machine for one of them:
-# see .github/retry-release.sh. It is looked at when a release run ends, and every hour, since a
+# GitHub often has no macOS machine for one of the binaries of a release: see
+# .github/retry-release.sh. It is looked at when a release run ends, and every hour, since a
 # run that this workflow started again may not start it in turn.
 
 on:

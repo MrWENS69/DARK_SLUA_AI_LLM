@@ -48,6 +48,11 @@ The Linux binaries are fully static: they run on any distribution and in any
 container. `SHA256SUMS.txt` holds the checksums. Every release also carries a
 Homebrew formula (`sluaint-llm.rb`) and a Scoop manifest (`sluaint-llm.json`).
 
+A release is out as soon as its Linux and Windows binaries are built and
+tested. Each macOS one joins it when GitHub has a machine to build it on,
+sometimes hours later, and the formula comes with the second. Until then the
+launcher takes the version before on macOS.
+
 ## From the sources
 
 A C++17 compiler and CMake 3.20 or later:

@@ -41,8 +41,8 @@ private project.
 | `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop (`SKILL.md`), the verified facts (`slua-for-ai.md`), the patterns and the testing guide, whose every SLua block is linted by the tests, the code table, templates. |
 | `wiki/` | The pages of the GitHub wiki, one Markdown file per page, published by `wiki.yml` when they change on main or when a page is saved in the wiki itself. The folder is the whole wiki: an edit made in the web interface is replaced. `tests/test_wiki.py` checks the links, that every option is documented and that each code a page names is the one the checker reports. |
-| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, once a night and on demand: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `retry-release.yml` (starts a release again when GitHub had no machine for one of its builds), `wiki.yml` (publishes `wiki/`), `prune-branches.yml` (removes the branch of a pull request that is over), `dependabot-auto-merge.yml`. |
-| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `sync-automerge.sh` (which pull request is merged by itself: only one opened by the sync app, that changes nothing but what a sync writes), `next-release.sh` (which tag a commit of main gets), `prune-branches.sh` (which branches go), `retry-release.sh` (which stopped release starts again: never one that failed for real), `is-latest.sh` (whether a release becomes the latest one), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, once a night and on demand: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `release-build.yml` (the builds of a release, for a list of platforms), `retry-release.yml` (starts a release again when GitHub had no machine for one of its builds), `wiki.yml` (publishes `wiki/`), `prune-branches.yml` (removes the branch of a pull request that is over), `dependabot-auto-merge.yml`. |
+| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `sync-automerge.sh` (which pull request is merged by itself: only one opened by the sync app, that changes nothing but what a sync writes), `next-release.sh` (which tag a commit of main gets), `prune-branches.sh` (which branches go), `retry-release.sh` (which stopped release starts again: never one that failed for real), `attach-macos.sh` (adds the macOS binaries to a release that is out), `is-latest.sh` (whether a release becomes the latest one), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
 
 ## Build and test
 
@@ -235,9 +235,15 @@ changed: check that the definitions and the engine followed.
 - A release is a pull request that sets `sluaint/_version.py` and adds the
   entry of the version at the top of `ChangeLog` (`X.Y.Z: YYYY-MM-DD`, then
   tab-indented `- ` items: they are the release notes). When it reaches
-  `main`, `release.yml` tags `vX.Y.Z`, builds and tests the five binaries and
-  publishes them with `SHA256SUMS.txt`. The launcher downloads from there, so
-  the asset names (`sluaint_<tag>_<platform>.zip`) are a contract.
+  `main`, `release.yml` tags `vX.Y.Z`, builds and tests the binaries and
+  publishes them with `SHA256SUMS.txt`: Linux and Windows first, then each
+  macOS one when GitHub had a machine for it (`attach-macos.sh`). Never make a
+  release wait for macOS: its runners are missing for hours, several times a
+  day. The launcher downloads from there, so the asset names
+  (`sluaint_<tag>_<platform>.zip`) are a contract; it takes the version before
+  when the latest has no binary for its platform yet. A version that was tagged
+  and never came out is published with `release.yml`, started by hand with the
+  tag.
 - The patch versions in between (`vX.Y.1`, `vX.Y.2`...) are the automatic
   releases of the syncs: they have no ChangeLog entry and do not change
   `_version.py`; the binaries report their tag. A release pull request

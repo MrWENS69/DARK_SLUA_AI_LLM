@@ -112,8 +112,29 @@ def latest_release():
         return None
 
 
+def newest_release_for(suffix):
+    """The newest release that has a binary for this platform, or None.
+
+    A release is out as soon as its Linux and Windows binaries are; the macOS ones join it when
+    GitHub has a machine to build them, sometimes hours later. Until then the one before serves.
+    """
+    try:
+        releases = json.loads(fetch("https://api.github.com/repos/%s/releases?per_page=20" % REPO))
+    except Exception as exc:
+        log("cannot query the releases of %s: %s" % (REPO, exc))
+        return None
+    def version(release):
+        return tuple(int(part) for part in re.findall(r"\d+", release.get("tag_name", "")))
+    usable = [release for release in releases
+              if not release.get("draft") and not release.get("prerelease")
+              and any(asset["name"].endswith("_%s.zip" % suffix) for asset in release.get("assets", []))]
+    return max(usable, key=version) if usable else None
+
+
 def download_binary(release=None):
-    """Download the binary of a release (the latest by default) for this platform into the cache."""
+    """Download the binary of a release (the latest by default) for this platform into the cache.
+
+    When that release has none for this platform yet, the newest one that has it is taken."""
     suffix = platform_asset()
     if not suffix:
         log("no prebuilt binary for %s %s: build it from the sources and set SLUAINT_BINARY" % (platform.system(), platform.machine()))
@@ -125,9 +146,14 @@ def download_binary(release=None):
     assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
     wanted = [name for name in assets if name.endswith("_%s.zip" % suffix)]
     if not wanted:
-        log("release %s has no binary for %s" % (tag, suffix))
-        return None
+        log("release %s has no binary for %s yet" % (tag, suffix))
+        older = newest_release_for(suffix)
+        if not older or older.get("tag_name", "") == tag:
+            return None
+        return download_binary(older)
     name = wanted[0]
+    if cached_binary() and os.path.basename(os.path.dirname(cached_binary())) == tag:
+        return cached_binary()   # already there
     if "SHA256SUMS.txt" not in assets:
         log("release %s has no SHA256SUMS.txt, refusing to install an unverified binary" % tag)
         return None

@@ -3,10 +3,10 @@
 #
 #   sh .github/retry-release.sh
 #
-# Called by retry-release.yml when a release run ends, and every hour. A release publishes nothing
-# until its five binaries are built and tested, and the macOS runners of GitHub are often missing
-# for hours: the build then ends with "The job was not acquired by Runner", and the tag stays
-# without its release. The jobs that did not run are started again, the others are kept.
+# Called by retry-release.yml when a release run ends, and every hour. The macOS runners of GitHub
+# are often missing for hours: the build then ends with "The job was not acquired by Runner", and
+# the release stays without that binary. The jobs that did not run are started again, the others are
+# kept.
 #
 # A run with one job that failed for another reason is a real failure: it is named and left alone.
 #
