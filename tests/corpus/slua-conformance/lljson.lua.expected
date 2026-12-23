@@ -1,0 +1,27 @@
+tests/corpus/slua-conformance/lljson.lua:14:33: error: [E1101] 'integer' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:15:34: error: [E1101] 'integer' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:142:22: warning: [W2000] setmetatable should take a table
+tests/corpus/slua-conformance/lljson.lua:161:35: error: [E1101] 'integer' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:162:37: error: [E1101] 'integer' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:268:7: warning: [W3004] Variable 'buf' shadows previous declaration at line 118
+tests/corpus/slua-conformance/lljson.lua:307:7: warning: [W3004] Variable 'test_uuid' shadows previous declaration at line 195
+tests/corpus/slua-conformance/lljson.lua:370:33: warning: [W2001] Expected this to be 'string', but got '{any}'
+tests/corpus/slua-conformance/lljson.lua:426:12: warning: [W2000] Type "json" cannot be compared with "sljson"
+tests/corpus/slua-conformance/lljson.lua:433:12: warning: [W2000] Type false cannot be compared with true
+tests/corpus/slua-conformance/lljson.lua:451:36: warning: [W2001] Expected this to be 'LLJsonEncodeOptions?', but got 'string' caused by: None of the union options are compatible. For example: Expected this to be 'LLJsonEncodeOptions', but got 'string'
+tests/corpus/slua-conformance/lljson.lua:452:38: warning: [W2001] Expected this to be 'LLJsonEncodeOptions?', but got 'string' caused by: None of the union options are compatible. For example: Expected this to be 'LLJsonEncodeOptions', but got 'string'
+tests/corpus/slua-conformance/lljson.lua:453:38: warning: [W2001] Expected this to be 'LLJsonEncodeOptions?', but got 'boolean' caused by: None of the union options are compatible. For example: Expected this to be 'LLJsonEncodeOptions', but got 'boolean'
+tests/corpus/slua-conformance/lljson.lua:600:21: warning: [W2001] Expected this to be 'setmetatable<{- -}, 'a>', but got '{ }'
+tests/corpus/slua-conformance/lljson.lua:601:21: warning: [W2001] Expected this to be 'setmetatable<{- -}, 'a>', but got '{ }'
+tests/corpus/slua-conformance/lljson.lua:602:21: warning: [W2001] Expected this to be 'setmetatable<{- -}, {- __jsonhint: 'a -}>', but got '{ }'
+tests/corpus/slua-conformance/lljson.lua:603:21: warning: [W2001] Expected this to be 'setmetatable<{- -}, {- __jsonhint: 'a -}>', but got '{ }'
+tests/corpus/slua-conformance/lljson.lua:612:35: error: [E1101] 'integer' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:615:1: error: [E1101] 'enable_check_interrupt' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:618:5: error: [E1101] 'clear_check_count' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:625:14: error: [E1101] 'ares' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:625:29: error: [E1101] 'ares' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:626:9: error: [E1101] 'collectgarbage' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:635:26: error: [E1101] 'get_check_count' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:636:68: error: [E1101] 'get_check_count' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson.lua:814:43: warning: [W2002] Argument count mismatch. Function 'pcall' expects 1 to 3 arguments, but 4 are specified
+1 file(s), 12 error(s), 14 warning(s) -> FAIL

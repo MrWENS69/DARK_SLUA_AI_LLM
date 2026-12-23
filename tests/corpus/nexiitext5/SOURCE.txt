@@ -1,0 +1,6 @@
+Source: https://github.com/Martin-Pitt/NexiiText5
+Commit: 41e85a94f6e2d541aeb21660db7ba99907264471
+Date: 2026-09-17
+License: MIT (see LICENSE in this folder)
+Copyright: Martin "Nexii" Pitt
+Content: a text rendering library for prims, copied byte for byte.

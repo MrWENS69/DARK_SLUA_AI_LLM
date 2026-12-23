@@ -1,0 +1,4 @@
+tests/corpus/rezless/settings.luau:34:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+tests/corpus/rezless/settings.luau:45:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+tests/corpus/rezless/settings.luau:51:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+1 file(s), 0 error(s), 3 warning(s)

@@ -1,0 +1,123 @@
+tests/corpus/slua-conformance/lltimers.lua:7:5: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:7:14: error: [E1101] 'getclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:21:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:31:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:34:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:41:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:45:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:52:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:54:7: warning: [W3007] Variable 'once_handler' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lltimers.lua:60:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:64:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:68:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:78:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:84:8: warning: [W2000] Type true cannot be compared with false
+tests/corpus/slua-conformance/lltimers.lua:90:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:99:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:100:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:104:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:105:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:109:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:110:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:120:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:129:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:133:16: warning: [W3007] Variable 'err' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lltimers.lua:148:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:153:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:165:5: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:168:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:174:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:175:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:180:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:196:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:209:5: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:214:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:215:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:220:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:238:23: warning: [W2001] Expected this to be '(number, number) -> ()', but got 'string'
+tests/corpus/slua-conformance/lltimers.lua:250:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:259:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:263:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:267:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:272:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:276:5: error: [E1101] 'breaker' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:280:7: warning: [W3007] Variable 'breaker_timer2' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lltimers.lua:281:5: error: [E1101] 'breaker' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:287:5: error: [E1101] 'breaker' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:291:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:292:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:303:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:322:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:324:47: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:343:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:346:5: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:349:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:351:16: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:359:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:380:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:397:5: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:405:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:426:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:433:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:434:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:439:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:446:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:461:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:462:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:467:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:476:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:480:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:486:22: error: [E1101] 'ares' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:486:37: error: [E1101] 'ares' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:487:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:490:26: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:496:1: error: [E1102] LLTimers:_tick does not exist
+tests/corpus/slua-conformance/lltimers.lua:501:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:503:17: error: [E1101] 'get_last_interval' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:507:17: error: [E1101] 'get_last_interval' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:512:17: error: [E1101] 'get_last_interval' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:517:17: error: [E1101] 'get_last_interval' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:522:17: error: [E1101] 'get_last_interval' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:526:17: error: [E1101] 'get_last_interval' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:530:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:536:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:537:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:543:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:546:26: error: [E1101] 'getclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:554:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:555:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:567:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:570:26: error: [E1101] 'getclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:576:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:577:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:582:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:583:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:591:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:593:7: warning: [W3007] Variable 'once_handler' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lltimers.lua:597:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:598:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:603:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:612:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:613:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:627:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:637:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:638:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:639:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:640:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:641:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:642:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:650:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:659:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:660:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:669:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:670:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:681:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:686:38: error: [E1101] 'getclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:691:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:692:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:696:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:697:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:701:1: error: [E1101] 'setclock' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lltimers.lua:702:1: error: [E1102] LLEvents:_handleEvent does not exist
+tests/corpus/slua-conformance/lltimers.lua:735:1: error: [E1102] LLTimers:_tick does not exist
+1 file(s), 116 error(s), 6 warning(s) -> FAIL

@@ -1,0 +1,16 @@
+tests/corpus/slua-conformance/lljson_replacer.lua:102:60: warning: [W2002] Argument count mismatch. Function 'pcall' expects 2 to 3 arguments, but 4 are specified
+tests/corpus/slua-conformance/lljson_replacer.lua:105:44: warning: [W2001] Expected this to be '(((number | string, any, { }?, { }) -> any) | LLJsonDecodeOptionsWithPath | { reviver: ((number | string, any, { }?, { }) -> any)?, track_path: false? })?', but got 'string' caused by: None of the union options are compatible. For example: Expected this to be '((number | string, any, { }?, { }) -> any) | LLJsonDecodeOptionsWithPath | { reviver: ((number | string, any, { }?, { ...
+tests/corpus/slua-conformance/lljson_replacer.lua:284:12: warning: [W2000] Type "[10,20]" cannot be compared with "\123\"1\":30,\"2\":40}"
+tests/corpus/slua-conformance/lljson_replacer.lua:325:11: warning: [W3007] Variable 'r' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lljson_replacer.lua:338:11: warning: [W3007] Variable 'r' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lljson_replacer.lua:350:11: warning: [W3007] Variable 'result' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lljson_replacer.lua:364:11: warning: [W3007] Variable 'result' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lljson_replacer.lua:470:11: warning: [W3007] Variable 'r' is never used; prefix with '_' to silence
+tests/corpus/slua-conformance/lljson_replacer.lua:618:1: error: [E1101] 'enable_check_interrupt' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson_replacer.lua:621:5: error: [E1101] 'clear_check_count' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson_replacer.lua:628:14: error: [E1101] 'ares' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson_replacer.lua:628:29: error: [E1101] 'ares' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson_replacer.lua:629:9: error: [E1101] 'collectgarbage' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson_replacer.lua:638:26: error: [E1101] 'get_check_count' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/lljson_replacer.lua:639:68: error: [E1101] 'get_check_count' is not defined: it is nil when this line runs
+1 file(s), 7 error(s), 8 warning(s) -> FAIL

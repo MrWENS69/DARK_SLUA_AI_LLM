@@ -1,0 +1,12 @@
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:36:5: error: [E1101] 'txCharOrdering' is not defined: it is nil when this line runs
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:156:5: error: [E1101] 'textPrimLines' is not defined: it is nil when this line runs
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:184:21: warning: [W2003] key 'textPrimLines' not found in CommandProcessing
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:191:29: warning: [W2003] key 'textPrimLines' not found in CommandProcessing
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:193:40: warning: [W2003] key 'textPrimLines' not found in CommandProcessing
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:198:19: warning: [W2003] key 'textPrimLines' not found in CommandProcessing
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:208:8: warning: [W2003] key 'textPrimLines' not found in CommandProcessing
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:209:21: warning: [W2003] key 'textPrimLines' not found in CommandProcessing
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:231:49: warning: [W2001] this value can be nil ('number?') where 'number' is expected: test it first, or give a default with `or`
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:233:45: warning: [W2001] this value can be nil ('number?') where 'number' is expected: test it first, or give a default with `or`
+tests/corpus/slua-text-on-prim/text-on-8face-mesh.luau:233:73: warning: [W2001] this value can be nil ('number?') where 'number' is expected: test it first, or give a default with `or`
+1 file(s), 2 error(s), 9 warning(s) -> FAIL

@@ -1,0 +1,2 @@
+tests/corpus/rezless/counter.luau:8:19: warning: [W2001] this value can be nil ('number?') where 'number' is expected: test it first, or give a default with `or`
+1 file(s), 0 error(s), 1 warning(s)
