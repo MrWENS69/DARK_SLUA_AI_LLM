@@ -1,7 +1,9 @@
 #!/bin/sh
 # The Homebrew formula and the Scoop manifest of a release, from its SHA256SUMS.txt.
 # Usage: sh .github/packaging.sh v0.1.0 dist/SHA256SUMS.txt dist
-# Writes sluaint-llm.rb and sluaint-llm.json into the output folder.
+# Writes sluaint-llm.json into the output folder, and sluaint-llm.rb when both macOS archives are in
+# the checksums: the formula names the four archives of Linux and macOS, and a release is out before
+# its macOS binaries are (release.yml).
 set -e
 tag="$1"
 sums="$2"
@@ -22,13 +24,14 @@ sum() {
   echo "$value"
 }
 
-mac_arm=$(sum macos-arm64)
-mac_x64=$(sum macos-x64)
 linux_x64=$(sum linux64)
 linux_arm=$(sum linux-arm64)
 win=$(sum win64)
 
-cat > "$out/sluaint-llm.rb" <<FORMULA
+if [ "$(grep -c '_macos-' "$sums")" -ge 2 ]; then
+  mac_arm=$(sum macos-arm64)
+  mac_x64=$(sum macos-x64)
+  cat > "$out/sluaint-llm.rb" <<FORMULA
 class SluaintLlm < Formula
   desc "Linter for Second Life SLua scripts, built on Linden Lab's SLua front end"
   homepage "https://github.com/MrWENS69/DARK_SLUA_AI_LLM"
@@ -72,6 +75,9 @@ class SluaintLlm < Formula
   end
 end
 FORMULA
+else
+  echo "a macOS archive is not there yet: no formula"
+fi
 
 cat > "$out/sluaint-llm.json" <<MANIFEST
 {

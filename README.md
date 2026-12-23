@@ -412,8 +412,11 @@ of the binary are skipped and the Python tools are tested alone.
 
 CI builds and runs all of it on Linux and Windows for every pull request, and
 runs the Python tools on Python 3.8, the oldest supported version. macOS has
-a workflow of its own, on every push to `main`; the release workflow builds
-and tests the five binaries before it publishes them.
+a workflow of its own, once a night. The release workflow builds and tests
+each of the five binaries before it publishes it: a release is out with the
+Linux and Windows ones, and each macOS one joins it as soon as GitHub has a
+machine for it, which can take hours. Until then the launcher keeps the
+version before on macOS.
 
 ## Keeping up with Second Life
 

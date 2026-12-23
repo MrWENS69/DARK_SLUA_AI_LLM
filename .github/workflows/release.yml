@@ -13,13 +13,15 @@ name: Release
 #   v0.1.1...) and publishes it, with notes that say what the data is now.
 #   It publishes main as it is: main is always releasable;
 # - a tag vX.Y.Z pushed by hand: it builds and publishes that tag;
-# - workflow_dispatch on main: like the first two.
+# - workflow_dispatch on main: like the first two, or, given a tag, the
+#   release of a version that was tagged and never came out.
 # .github/next-release.sh decides. A tag pushed with GITHUB_TOKEN starts no
-# workflow, so the run that tags is the run that publishes. It builds the
-# binaries of the five platforms, runs the tests on each, publishes
-# SHA256SUMS.txt, the Homebrew formula and the Scoop manifest, and attaches
-# everything to a GitHub release named after the tag, whose notes are followed
-# by the list GitHub generates. The Python launcher downloads these assets:
+# workflow, so the run that tags is the run that publishes. The release is out
+# as soon as the binaries of Linux and Windows are built and tested, with
+# SHA256SUMS.txt and the Scoop manifest; its notes are followed by the list
+# GitHub generates. The macOS binaries join it when they are ready, with the
+# Homebrew formula: GitHub often has no macOS machine for hours, and a release
+# does not wait for one. No binary is published without its tests. The Python launcher downloads these assets:
 # their names (sluaint_<tag>_<platform>.zip) are a contract.
 
 on:
@@ -34,16 +36,24 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "A version already tagged whose release never came out (v1.2.3); empty: what a push to main does"
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
-concurrency:
-  group: release
-  cancel-in-progress: false
+env:
+  # the last line of the notes until the macOS binaries are there: attach-macos.sh takes it out
+  WAITING: "The macOS binaries are being built and tested: they join this release as soon as GitHub has a machine for them."
 
 jobs:
   tag:
+    concurrency:                     # one tag at a time; a release that waits for macOS holds nobody up
+      group: release-tag
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -59,8 +69,18 @@ jobs:
           fetch-depth: 0       # the tags, to see what is released already
       - name: The tag to release (created for a version or a sync that has none on main)
         id: tag
+        env:
+          AGAIN: ${{ inputs.tag }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
+          if [ -n "$AGAIN" ]; then
+            if ! git rev-parse -q --verify "refs/tags/$AGAIN" >/dev/null || ! grep -q "^${AGAIN#v}: " ChangeLog; then
+              echo "::error::$AGAIN is not a version that was tagged"
+              exit 1
+            fi
+            name="$AGAIN"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "kind=version" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
             name="$GITHUB_REF_NAME"
             echo "release=true" >> "$GITHUB_OUTPUT"
             echo "kind=version" >> "$GITHUB_OUTPUT"
@@ -81,7 +101,7 @@ jobs:
             echo "::error::the tag must look like v1.2.3, not $name"
             exit 1
           fi
-          if [ "$GITHUB_REF_TYPE" != tag ]; then
+          if [ "$GITHUB_REF_TYPE" != tag ] && [ -z "$AGAIN" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git tag -a "$name" -m "sluaint ${name#v}" "$GITHUB_SHA"
@@ -92,65 +112,31 @@ jobs:
   build:
     needs: tag
     if: needs.tag.outputs.release == 'true'
-    name: Build ${{ matrix.suffix }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - suffix: linux64
-            runner: ubuntu-latest
-            binary: build/sluaint
-            python: python3
-          - suffix: linux-arm64
-            runner: ubuntu-24.04-arm
-            binary: build/sluaint
-            python: python3
-          - suffix: macos-arm64
-            runner: macos-latest
-            binary: build/sluaint
-            python: python3
-          - suffix: macos-x64
-            runner: macos-15-intel
-            binary: build/sluaint
-            python: python3
-          - suffix: win64
-            runner: windows-latest
-            binary: build/Release/sluaint.exe
-            python: python
-    env:
-      TAG: ${{ needs.tag.outputs.name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.tag.outputs.name }}
-          persist-credentials: false
-      - name: Configure
-        shell: bash
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DSLUAINT_VERSION=${TAG#v}"
-      - name: Build
-        run: cmake --build build --config Release --target sluaint --parallel 4
-      - name: Tests
-        shell: bash
-        env:
-          SLUAINT: ${{ matrix.binary }}
-          SLUAINT_REQUIRED: "1"
-        run: |
-          test "$("$SLUAINT" --version)" = "${TAG#v}"
-          ${{ matrix.python }} -m unittest discover -s tests -p 'test_*.py'
-      - name: Archive
-        shell: bash
-        run: |
-          mkdir -p dist stage
-          cp "${{ matrix.binary }}" LICENSE NOTICE.md stage/
-          cd stage
-          if command -v zip >/dev/null; then zip -9 "../dist/sluaint_${TAG}_${{ matrix.suffix }}.zip" *; else 7z a "../dist/sluaint_${TAG}_${{ matrix.suffix }}.zip" *; fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dist-${{ matrix.suffix }}
-          path: dist/*.zip
-          if-no-files-found: error
+    name: Linux and Windows
+    uses: ./.github/workflows/release-build.yml
+    with:
+      tag: ${{ needs.tag.outputs.name }}
+      platforms: |
+        [
+          {"suffix": "linux64", "runner": "ubuntu-latest", "binary": "build/sluaint", "python": "python3"},
+          {"suffix": "linux-arm64", "runner": "ubuntu-24.04-arm", "binary": "build/sluaint", "python": "python3"},
+          {"suffix": "win64", "runner": "windows-latest", "binary": "build/Release/sluaint.exe", "python": "python"}
+        ]
+
+  # Apart: each binary joins the release when it is built and tested (publish-macos), and
+  # retry-release.yml starts again the build that found no machine.
+  build-macos:
+    needs: tag
+    if: needs.tag.outputs.release == 'true'
+    name: macOS
+    uses: ./.github/workflows/release-build.yml
+    with:
+      tag: ${{ needs.tag.outputs.name }}
+      platforms: |
+        [
+          {"suffix": "macos-arm64", "runner": "macos-latest", "binary": "build/sluaint", "python": "python3"},
+          {"suffix": "macos-x64", "runner": "macos-15-intel", "binary": "build/sluaint", "python": "python3"}
+        ]
 
   publish:
     needs: [tag, build]
@@ -163,7 +149,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.tag.outputs.name }}
           fetch-depth: 0       # the previous tag, to say what moved since
           persist-credentials: false
       - name: Release notes (the ChangeLog entry of the version, or what an automatic sync brought)
@@ -176,12 +161,16 @@ jobs:
           else
             sh .github/release-notes.sh "${TAG#v}" > release-notes.md
           fi
+          printf '\n%s\n' "$WAITING" >> release-notes.md
           cat release-notes.md
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: dist-*
           path: dist
           merge-multiple: true
-      - name: Checksums (the launcher refuses a binary that does not match), formula and manifest
+      - name: The macOS binaries, when they are ready before this step, come with publish-macos all the same
+        run: rm -f dist/*_macos-*.zip
+      - name: Checksums (the launcher refuses a binary that does not match) and Scoop manifest
         run: |
           cd dist
           sha256sum *.zip > SHA256SUMS.txt
@@ -203,6 +192,29 @@ jobs:
           files: |
             dist/*.zip
             dist/SHA256SUMS.txt
-            dist/sluaint-llm.rb
             dist/sluaint-llm.json
           generate_release_notes: true      # appended after the notes
+
+  publish-macos:
+    needs: [tag, publish, build-macos]
+    # with the binaries that are ready: one that found no machine comes at the next attempt
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.tag.outputs.name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-macos-*
+          path: dist
+          merge-multiple: true
+      - name: Add the macOS binaries that are ready, their checksums and the Homebrew formula
+        run: sh .github/attach-macos.sh "$TAG" dist

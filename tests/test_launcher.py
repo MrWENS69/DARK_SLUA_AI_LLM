@@ -57,8 +57,11 @@ class LauncherTestCase(unittest.TestCase):
         for name in ("SLUAINT_BINARY", "SLUAINT_NO_DOWNLOAD"):
             os.environ.pop(name, None)
 
-    def serve(self, urls, latest=None):
+    def serve(self, urls, latest=None, releases=()):
         def fetch(url):
+            if "/releases?" in url:
+                import json
+                return json.dumps(list(releases)).encode("utf-8")
             if url.startswith("https://api.github.com/"):
                 if latest is None:
                     raise OSError("offline")
@@ -126,6 +129,22 @@ class DownloadTest(LauncherTestCase):
         self.serve(urls, latest=description)
         self.assertIsNone(launcher.find_binary(True))
         self.assertTrue(any("no binary for linux64" in line for line in self.logged))
+
+    def test_a_release_whose_binary_is_not_there_yet_leaves_the_one_before(self):
+        """The macOS binaries join a release hours after the others: meanwhile the previous version serves."""
+        latest, _ = release(tag="v1.10.0", suffix="macos-arm64")
+        previous, urls = release(tag="v1.9.0")
+        oldest, _ = release(tag="v1.2.0")
+        draft = dict(release(tag="v2.0.0")[0], draft=True)
+        self.serve(urls, latest=latest, releases=[draft, latest, oldest, previous])
+        path = os.path.join(launcher.cache_dir(), "v1.9.0", launcher.BINARY)
+        self.assertEqual(launcher.find_binary(True), path)
+        self.assertTrue(any("release v1.10.0 has no binary for linux64 yet" in line for line in self.logged))
+        # the next look finds the same state: what is installed is not downloaded again
+        os.remove(os.path.join(launcher.cache_dir(), ".last-check")) if os.path.exists(os.path.join(launcher.cache_dir(), ".last-check")) else None
+        self.serve({}, latest=latest, releases=[latest, previous])
+        self.assertEqual(launcher.find_binary(True), path)
+        self.assertFalse(any("download failed" in line for line in self.logged))
 
     def test_archive_without_the_binary(self):
         description, urls = release(blob=archive(name="other"))
