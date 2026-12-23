@@ -94,7 +94,8 @@ class PagesTest(unittest.TestCase):
         self.assertIn("cp wiki/*.md published/", workflow)
         self.assertIn("\n  gollum:", workflow, "a page saved in the wiki must bring the pages of the repository back")
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", workflow)
-        self.assertIn("wiki.yml", (ROOT / ".github" / "workflows" / "sync-automerge.yml").read_text(encoding="utf-8"))
+        # a sync merged by the workflow starts no workflow by itself: the one that merges starts this one
+        self.assertIn("wiki.yml", (ROOT / ".github" / "sync-automerge.sh").read_text(encoding="utf-8"))
 
     def test_the_install_command_is_the_one_of_the_readme(self):
         command = "uvx --from git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM sluaint"

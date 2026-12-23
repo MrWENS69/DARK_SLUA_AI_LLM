@@ -22,12 +22,24 @@ case "$1 $2" in
       *" --state closed "*) cat "$GH_ANSWERS/closed" 2>/dev/null ;;
       *) cat "$GH_ANSWERS/open" 2>/dev/null ;;
     esac ;;
+  "api repos/"*"/files?"*)
+    page=$(echo "$2" | sed 's|.*page=||')
+    cat "$GH_ANSWERS/files-$page" 2>/dev/null ;;
   "api repos/"*)
     name=$(echo "$2" | sed 's|^repos/[^/]*/[^/]*/branches/||; s|/|_|g')
     cat "$GH_ANSWERS/protected-$name" 2>/dev/null || echo false ;;
+  "pr merge")
+    if [ -f "$GH_ANSWERS/merge-refused" ]; then exit 1; fi ;;
+  "pr review")
+    if [ -f "$GH_ANSWERS/review-refused" ]; then exit 1; fi ;;
   "run list") cat "$GH_ANSWERS/runs" 2>/dev/null || echo 0 ;;
   "pr create") echo "https://example.invalid/pull/7" ;;
-  "pr view") echo "https://example.invalid/pull/5" ;;
+  "pr view")
+    case " $* " in
+      *" --json url "*) echo "https://example.invalid/pull/5" ;;
+      *" --json headRefOid "*) cat "$GH_ANSWERS/head-after" 2>/dev/null ;;
+      *) cat "$GH_ANSWERS/view" 2>/dev/null ;;
+    esac ;;
 esac
 exit 0
 """
@@ -228,6 +240,110 @@ class PruneBranchesTest(Repository, unittest.TestCase):
         self.assertIn("      contents: write", workflow)
 
 
+@unittest.skipUnless(USABLE, WHY)
+class SyncAutomergeTest(Repository, unittest.TestCase):
+    """.github/sync-automerge.sh: the only pull request merged without a person is a sync opened by the sync app."""
+
+    SHA = "a" * 40
+    SYNC_FILES = "definitions/slua_doc.json\ntests/corpus/nexiitext5/NT5 Data Loader.luau.expected\nwiki/Diagnostic-codes.md\n"
+
+    def setUp(self):
+        super().setUp()
+        self.env.update(GH_REPO="owner/name", BASE="main")
+        (self.answers / "pr-definitions_abc123").write_text("9\n", encoding="utf-8")
+        self.pull_request()
+        (self.answers / "files-1").write_text(self.SYNC_FILES, encoding="utf-8")
+
+    def pull_request(self, fork="false", head=None, commits="1", labelled="true", author="app/the-sync-app"):
+        (self.answers / "view").write_text("%s %s %s %s %s\n" % (fork, head or self.SHA, commits, labelled, author), encoding="utf-8")
+
+    def decide(self, branch="definitions/abc123", sha=None):
+        done = subprocess.run([SH, str(ROOT / ".github" / "sync-automerge.sh"), branch, sha or self.SHA], cwd=str(self.work),
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.env)
+        calls = self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+        self.log.write_text("", encoding="utf-8")
+        return done.returncode, done.stdout.decode(), calls
+
+    def assertLeft(self, why):
+        code, out, calls = self.decide()
+        self.assertEqual(code, 0, out)
+        self.assertIn("left to a maintainer: ", out)
+        self.assertIn(why, out)
+        self.assertFalse([call for call in calls if " pr review " in call or " pr merge " in call or " workflow run " in call], out)
+
+    def test_a_sync_opened_by_the_app_is_approved_merged_and_released(self):
+        code, out, calls = self.decide()
+        self.assertEqual(code, 0, out)
+        self.assertIn("merged #9", out)
+        self.assertTrue([call for call in calls if call.startswith("[workflow] pr review 9 --approve ")])
+        self.assertIn("[workflow] pr merge 9 --rebase", calls)
+        for workflow in ("release.yml", "ci.yml", "macos.yml", "wiki.yml", "prune-branches.yml"):
+            self.assertIn("[workflow] workflow run %s --ref main" % workflow, calls)
+
+    def test_a_pull_request_opened_by_a_person_is_never_merged(self):
+        for author in ("somebody", "the-owner", "a-contributor"):
+            self.pull_request(author=author)
+            self.assertLeft("was opened by %s, not by the sync app" % author)
+
+    def test_the_workflows_own_pull_request_waits(self):
+        for author in ("app/github-actions", "github-actions[bot]"):
+            self.pull_request(author=author)
+            self.assertLeft("was opened by the workflow's own identity")
+
+    def test_a_fork_another_commit_more_commits_or_no_label_wait(self):
+        self.pull_request(fork="true")
+        self.assertLeft("comes from a fork")
+        self.pull_request(head="b" * 40)
+        self.assertLeft("is not the single commit CI ran on")
+        self.pull_request(commits="2")
+        self.assertLeft("is not the single commit CI ran on")
+        self.pull_request(labelled="false")
+        self.assertLeft("is not labelled automerge")
+
+    def test_a_pull_request_that_touches_anything_but_what_a_sync_writes_waits(self):
+        for path in ("src/rules.cpp", ".github/workflows/release.yml", "sluaint/launcher.py", "tools/update_engine.py", "tests/test_sluaint.py",
+                     "engine/FACTS.json", "definitions.md", "wiki/Home.md", "CMakeLists.txt", "tests/corpusx/a.luau"):
+            (self.answers / "files-1").write_text(self.SYNC_FILES + path + "\n", encoding="utf-8")
+            self.assertLeft("changes %s, which no sync writes" % path)
+        # on a later page too: a sync can rewrite hundreds of reports
+        (self.answers / "files-1").write_text(self.SYNC_FILES, encoding="utf-8")
+        (self.answers / "files-2").write_text("tests/corpus/learn-lua/a.luau.expected\nsrc/main.cpp\n", encoding="utf-8")
+        self.assertLeft("changes src/main.cpp, which no sync writes")
+        (self.answers / "files-2").unlink()
+        (self.answers / "files-1").unlink()
+        self.assertLeft("the list of its files could not be read")
+
+    def test_only_the_branches_of_the_syncs_are_looked_at(self):
+        for branch in ("main", "feat/definitions", "dependabot/github_actions/a-1", "canary/x", "definitionsx/abc123"):
+            code, out, calls = self.decide(branch=branch)
+            self.assertEqual(code, 0, out)
+            self.assertIn("is not the branch of a sync", out)
+            self.assertEqual(calls, [], "nothing is even asked about %s" % branch)
+        code, out, calls = self.decide(branch="corpus/none")
+        self.assertIn("no open pull request for corpus/none", out)
+
+    def test_a_refused_approval_or_merge_leaves_it(self):
+        (self.answers / "review-refused").write_text("", encoding="utf-8")
+        code, out, calls = self.decide()
+        self.assertIn("left to a maintainer: #9 could not be approved", out)
+        self.assertFalse([call for call in calls if " pr merge " in call])
+        (self.answers / "review-refused").unlink()
+        (self.answers / "merge-refused").write_text("", encoding="utf-8")
+        (self.answers / "head-after").write_text(self.SHA + "\n", encoding="utf-8")       # bringing it up to date changed nothing
+        code, out, calls = self.decide()
+        self.assertIn("left to a maintainer: #9 could not be merged", out)
+        self.assertFalse([call for call in calls if " workflow run " in call])
+
+    def test_behind_main_it_is_brought_up_to_date_and_ci_runs_again(self):
+        (self.answers / "merge-refused").write_text("", encoding="utf-8")
+        (self.answers / "head-after").write_text("c" * 40 + "\n", encoding="utf-8")
+        code, out, calls = self.decide()
+        self.assertEqual(code, 0, out)
+        self.assertIn("brought up to date", out)
+        self.assertIn("[workflow] pr update-branch 9 --rebase", calls)
+        self.assertEqual([call for call in calls if " workflow run " in call], ["[workflow] workflow run ci.yml --ref definitions/abc123"])
+
+
 class WorkflowsTest(unittest.TestCase):
     """What the sync workflows must agree on with the scripts and with each other."""
 
@@ -269,12 +385,14 @@ class WorkflowsTest(unittest.TestCase):
         self.assertIn("unchanged) automerge=true ;;", text)
         self.assertIn('if [ "$FACTS" != 0 ]; then STATE=broken; fi', text)
 
-    def test_the_merge_workflow_needs_the_label_the_single_commit_and_the_head_ci_ran_on(self):
+    def test_the_merge_workflow_runs_the_script_of_the_default_branch(self):
         text = self.read("sync-automerge.yml")
-        for needed in ('index("automerge")', "'.commits | length')\" != 1", '.headRefOid)" != "$SHA"', ".isCrossRepository)\" != false",
-                       "github.event.workflow_run.conclusion == 'success'"):
+        for needed in ('run: sh .github/sync-automerge.sh "$BRANCH" "$SHA"', "ref: ${{ github.event.repository.default_branch }}",
+                       "github.event.workflow_run.conclusion == 'success'",
+                       "github.event.workflow_run.head_repository.full_name == github.repository"):
             self.assertIn(needed, text)
         self.assertNotIn("pull_request_target", text)
+        self.assertNotIn("SYNC_APP_PRIVATE_KEY }}", text, "the merge needs no secret but the token of the workflow")
 
     def test_a_failed_run_shows_its_end_in_the_pull_request(self):
         for name in ("update-definitions.yml", "update-engine.yml"):

@@ -5,8 +5,13 @@ name: Sync auto-merge
 # The sync workflows (update-definitions, update-engine, update-corpus) label
 # their pull request automerge when the sync is safe: they built and tested it
 # on Linux before opening it. This workflow runs when a CI run completes on
-# one of their branches, checks that the pull request still is what the sync
-# opened (one commit, the head CI ran on), approves it and merges it.
+# one of their branches, and .github/sync-automerge.sh decides. It approves
+# and merges a pull request only when it was opened by the sync app, never by
+# a person, comes from this repository, is the single commit CI ran on,
+# carries the label, and changes nothing but what a sync writes (the
+# definitions, the pin of the engine, the third-party corpus, the generated
+# tables of codes). Any other pull request is never touched: it waits for a
+# maintainer's approval, like before.
 #
 # Nobody approves their own pull request, a workflow included. So the syncs
 # open theirs under another identity, the sync app of the repository (the
@@ -42,6 +47,11 @@ jobs:
       pull-requests: write
       actions: write          # start the release and the checks of the default branch
     steps:
+      # the script of the default branch decides, never the one of the pull request
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - name: Approve and merge when it is safe
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,47 +59,4 @@ jobs:
           BRANCH: ${{ github.event.workflow_run.head_branch }}
           SHA: ${{ github.event.workflow_run.head_sha }}
           BASE: ${{ github.event.repository.default_branch }}
-        run: |
-          pr=$(gh pr list --head "$BRANCH" --base "$BASE" --state open --limit 1 \
-            --json number,headRefOid,isCrossRepository,labels,author,commits --jq '.[0] // empty')
-          if [ -z "$pr" ]; then
-            echo "no open pull request for $BRANCH"
-            exit 0
-          fi
-          number=$(echo "$pr" | jq -r .number)
-          if [ "$(echo "$pr" | jq -r .isCrossRepository)" != false ] ||
-             [ "$(echo "$pr" | jq -r .headRefOid)" != "$SHA" ] ||
-             [ "$(echo "$pr" | jq -r '.commits | length')" != 1 ]; then
-            echo "#$number is not the single commit CI ran on: left to a maintainer"
-            exit 0
-          fi
-          if [ "$(echo "$pr" | jq -r '[.labels[].name] | index("automerge") != null')" != true ]; then
-            echo "#$number is not labelled automerge: left to a maintainer"
-            exit 0
-          fi
-          author=$(echo "$pr" | jq -r .author.login)
-          case "$author" in
-            app/github-actions | "github-actions[bot]" | github-actions)
-              echo "::notice::#$number was opened by this workflow's own identity and cannot be approved by it: it waits for a maintainer. With the sync app configured (SYNC_APP_ID, SYNC_APP_PRIVATE_KEY) such pull requests are merged by themselves."
-              exit 0 ;;
-          esac
-          if ! gh pr review "$number" --approve --body "Automatic sync: built and tested before it was opened, and CI passed on ${SHA}."; then
-            echo "::warning::could not approve #$number: it waits for a maintainer"
-            exit 0
-          fi
-          if ! gh pr merge "$number" --rebase; then
-            # the usual reason: another pull request was merged first, and the branch must be up to date
-            if gh pr update-branch "$number" --rebase &&
-               [ "$(gh pr view "$number" --json headRefOid --jq .headRefOid)" != "$SHA" ]; then
-              gh workflow run ci.yml --ref "$BRANCH"
-              echo "#$number was behind $BASE: brought up to date, CI runs again on it and this workflow after it"
-            else
-              echo "::warning::could not merge #$number: it waits for a maintainer"
-            fi
-            exit 0
-          fi
-          echo "merged #$number"
-          # a merge made with this token starts no workflow: start what a push to the default branch starts
-          for workflow in release.yml ci.yml macos.yml wiki.yml prune-branches.yml; do
-            gh workflow run "$workflow" --ref "$BASE" || echo "::warning::could not start $workflow on $BASE"
-          done
+        run: sh .github/sync-automerge.sh "$BRANCH" "$SHA"
