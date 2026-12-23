@@ -1,14 +1,30 @@
 # Installation
 
-`sluaint` is one self-contained program. There are three ways to get it.
+`sluaint` is one self-contained program. The ways to get it:
+
+| You have | Command | Updates |
+| --- | --- | --- |
+| [uv](https://docs.astral.sh/uv/), any system | `uv tool install git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM` | by themselves |
+| pipx, any system | `pipx install git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM` | by themselves |
+| Homebrew, on macOS or Linux | `brew install MrWENS69/tap/sluaint-llm` | `brew upgrade` |
+| Scoop, on Windows | see below | `scoop update sluaint-llm` |
+| nothing | [the binary itself](Installation#the-binary-itself) | by hand |
 
 ## With uv or pipx (recommended)
 
 [uv](https://docs.astral.sh/uv/) is a Python tool runner, installed with one
-line on every platform. Nothing else is needed, no compiler:
+line on every platform. Nothing else is needed, no compiler. To run `sluaint`
+without installing it:
 
 ```sh
 uvx --from git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM sluaint script.luau
+```
+
+To have the command `sluaint` for good:
+
+```sh
+uv tool install git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM
+sluaint script.luau
 ```
 
 The first run downloads the binary published for your platform from the
@@ -21,6 +37,7 @@ doing anything.
 
 ```sh
 pipx run --spec git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM sluaint script.luau
+pipx install git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM
 ```
 
 Three environment variables change what the launcher does:
@@ -30,6 +47,25 @@ Three environment variables change what the launcher does:
 | `SLUAINT_BINARY` | run this binary instead of a downloaded one |
 | `SLUAINT_NO_DOWNLOAD` | never use the network: run the cached binary, or fail when there is none. The option `--no-download` does the same for one run |
 | `SLUAINT_REPO` | take the releases from another repository (`owner/name`), for a fork |
+
+## With Homebrew or Scoop
+
+On macOS and Linux, with [Homebrew](https://brew.sh):
+
+```sh
+brew install MrWENS69/tap/sluaint-llm
+```
+
+On Windows, with [Scoop](https://scoop.sh):
+
+```sh
+scoop bucket add mrwens69 https://github.com/MrWENS69/scoop-bucket
+scoop install mrwens69/sluaint-llm
+```
+
+The package is named `sluaint-llm`, the command is `sluaint`. Both are brought
+up to date every six hours. Homebrew gets a version once its macOS binaries
+are out, which can take longer: see below.
 
 ## The binary itself
 
@@ -45,8 +81,9 @@ archive per platform, with a single file to put anywhere on your `PATH`:
 | Windows x64 | `sluaint_<version>_win64.zip` |
 
 The Linux binaries are fully static: they run on any distribution and in any
-container. `SHA256SUMS.txt` holds the checksums. Every release also carries a
-Homebrew formula (`sluaint-llm.rb`) and a Scoop manifest (`sluaint-llm.json`).
+container. `SHA256SUMS.txt` holds the checksums. The other two files of a
+release, `sluaint-llm.rb` and `sluaint-llm.json`, are what Homebrew and Scoop
+install from.
 
 Each binary joins a release as soon as it is built and tested, without waiting
 for the others: the macOS ones sometimes come hours later, when GitHub has a
@@ -66,7 +103,7 @@ cmake --build build --config Release --target sluaint --parallel
 ```
 
 CMake downloads Linden Lab's SLua sources at the commit pinned in
-`engine/VERSION.txt` and checks their SHA-256. The first build takes a few
+`engine/VERSION.txt` and checks their SHA-256. The first build takes about ten
 minutes; the binary is `build/sluaint` (`build/Release/sluaint.exe` on
 Windows).
 

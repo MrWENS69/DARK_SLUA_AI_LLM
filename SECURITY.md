@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-DARK_SLUA_AI_LLM is in early bootstrap. Only the latest commit on `main` is supported.
+Only the latest [release](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/releases) and `main` are supported. A fix comes out as the next version, which the launcher installs by itself.
 
 ## Reporting a vulnerability
 

@@ -102,6 +102,19 @@ class BinaryTest(unittest.TestCase):
             [BINARY, "door.luau"], cwd=str(ROOT / "tests" / "fixtures" / "readme"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60
         )
         self.assertEqual(done.stdout.decode("utf-8"), shown)
+        script = (ROOT / "tests" / "fixtures" / "readme" / "door.luau").read_text(encoding="utf-8")
+        self.assertIn("```luau\n%s```\n" % script, readme, "the script the report is about is shown above it")
+
+    def test_the_readme_names_every_option_and_every_code(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        usage = subprocess.run([BINARY, "--help"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60).stdout.decode("utf-8")
+        options = set(re.findall(r"^  (?:-\w, )?(--[a-z-]+)", usage, re.M)) | {"--doc", "--test", "--run"}
+        self.assertGreater(len(options), 12)
+        for option in sorted(options):
+            self.assertRegex(readme, r"(?m)^(  |sluaint ).*%s\b" % option, "the reference of the README lacks %s" % option)
+        listed = subprocess.run([BINARY, "--codes", "--json"], stdout=subprocess.PIPE, timeout=60).stdout.decode("utf-8")
+        for code in re.findall(r'"code": "(E\d{4}|W4\d{3})"', listed):
+            self.assertIn("| `%s` |" % code, readme, "the tables of the README lack %s" % code)
 
     def test_code_table_is_up_to_date(self):
         self.assertEqual(gen_error_codes.main(["--check", "--sluaint", BINARY]), 0, "run: python tools/gen_error_codes.py")

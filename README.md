@@ -26,8 +26,28 @@ LLM-oriented development by **Wens Darkheart**. Licensed under the Apache
 License 2.0, see the License section.
 
 The [wiki](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki) is the short
-path: installation, the command line, every diagnostic code, the LSL habits
-that fail in SLua, and how to set up an AI assistant.
+path: installation, the command line, every diagnostic code, how to test a
+script, the LSL habits that fail in SLua, and how to set up an AI assistant.
+
+A script that somebody ported from LSL too fast:
+
+```luau
+-- ported from LSL by an assistant in a hurry
+integer_open = FALSE
+
+function touch_start(num_detected)
+    llSay(0, "Touched by " .. ll.DetectedName(0))
+    ll.SetTimerEvent(10.0)
+end
+
+LLEvents:on("touch_strat", function(events)
+    if ll.GetAgentInfo(events[1]:getKey()) then
+        ll.HTTPRequest("https://example.com/log", { methd = "POST" }, "")
+    end
+end)
+```
+
+What `sluaint` says about it:
 
 ```
 $ sluaint door.luau
@@ -125,9 +145,10 @@ exit codes. Both get definitions that match the live grid.
 says what to do about each one.
 
 Every rule of the 4xxx series, and `E1104`, `E1106`, `E1107` and `E1108`, states a
-fact read in the sources of the SLua virtual machine or in Linden Lab's
-definitions; the comment above the rule in [`src/rules.cpp`](src/rules.cpp)
-names the file and the function.
+fact read in the sources of the SLua virtual machine, in Linden Lab's
+definitions or in its guides. The comment above the rule, in
+[`src/rules.cpp`](src/rules.cpp), [`src/rulelists.cpp`](src/rulelists.cpp) or
+[`src/bytecode.cpp`](src/bytecode.cpp), names where.
 
 ### The line-number memory trap, measured
 
@@ -162,22 +183,37 @@ byte.
 ## Quick start
 
 No compiler needed. [uv](https://docs.astral.sh/uv/) is a Python tool runner
-(one-line install on every platform, see its site); `pipx` works the same way.
+(one-line install on every platform, see its site). To try `sluaint` without
+installing it:
 
 ```sh
 uvx --from git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM sluaint script.luau
 ```
 
-The launcher downloads the binary published for your platform (Linux x64 and
-arm64, macOS Apple Silicon and Intel, Windows x64) from the latest release,
-verifies its SHA-256 and caches it. At most once a day it looks for a new
-release and replaces the cached binary when there is one. The Linux binaries
-are fully static: they run on any distribution, in any container.
+To have the command `sluaint` for good, one of these:
+
+```sh
+uv tool install git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM    # Linux, macOS, Windows
+pipx install git+https://github.com/MrWENS69/DARK_SLUA_AI_LLM       # the same with pipx
+brew install MrWENS69/tap/sluaint-llm                               # Homebrew: macOS, Linux
+scoop bucket add mrwens69 https://github.com/MrWENS69/scoop-bucket  # Scoop: Windows
+scoop install mrwens69/sluaint-llm
+```
+
+With `uv` and `pipx`, the launcher downloads the binary published for your
+platform (Linux x64 and arm64, macOS Apple Silicon and Intel, Windows x64)
+from the latest release, verifies its SHA-256 and caches it. At most once a
+day it looks for a new release and replaces the cached binary when there is
+one: nothing to update by hand. Homebrew and Scoop follow a release within a
+few hours, then `brew upgrade` and `scoop update sluaint-llm` install it. The
+Linux binaries are fully static: they run on any distribution, in any
+container.
 
 Or take the binary itself from the
 [releases](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/releases): one file,
-no runtime to install. Every release also carries a Homebrew formula
-(`sluaint-llm.rb`) and a Scoop manifest (`sluaint-llm.json`).
+no runtime to install, with its checksum in `SHA256SUMS.txt`. The page
+[Installation](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki/Installation)
+of the wiki has the details.
 
 ```sh
 sluaint script.luau                 # one script
@@ -186,7 +222,8 @@ sluaint --strict script.luau        # warnings fail too (CI, assistants)
 sluaint --json src/ > report.json   # the report as data
 cat script.luau | sluaint -         # from standard input
 sluaint --doc ll.HTTPRequest        # the offline reference
-sluaint --test tests/               # run the tests of your scripts, in the SLua machine
+sluaint --run script.luau           # start it in the SLua machine and see what it does
+sluaint --test tests/               # run the tests of your scripts there
 ```
 
 AI assistants:
@@ -231,6 +268,7 @@ sluaint --run SCRIPT          start one script that way and say what it did
   --notes               with --doc: the caveats and notes of Linden Lab's reference page
   --codes               list every diagnostic code
   -V, --version         version, with the pinned sources (--version alone: the number)
+  -h, --help            the options and the exit status
 ```
 
 Output: one line per finding, `path:line:col: error|warning: [CODE] message`,
@@ -240,7 +278,8 @@ run fails. Lines and columns count from 1; a column is a byte offset.
 Exit status: 0 clean, 1 at least one error (or a warning with `--strict`), 2
 the check could not be done (unknown option, a path that does not exist, no
 script found). With `--doc`: 0 every name found, 1 at least one name matched
-nothing.
+nothing. With `--test`: 0 every test passed, 1 at least one failed, 2 nothing
+could be run.
 
 A script chooses its own type checking with a comment on its first line:
 `--!strict` (every inferred type must fit), `--!nonstrict` (the default) or
@@ -277,7 +316,17 @@ signature, what it does, each parameter, the options of its dictionary
 parameters, which parameters count from 1, its forced delay and energy, the
 permissions it needs, what replaces it when it is deprecated, its LSL name
 and its page. An event shows the parameters of its handler
-(`sluaint --doc listen`), a constant its value, a type its definition. A name
+(`sluaint --doc listen`), a constant its value, a type its definition. A flag
+such as `PRIM_COLOR` says what must follow it in a list, with the limits:
+
+```
+$ sluaint --doc PRIM_COLOR
+PRIM_COLOR: number = 18 (constant)
+...
+  followed in a list by face: number, color: vector, alpha: number (0 to 1)
+```
+
+A name
 SLua removed says what to use instead (`sluaint --doc llSetTimerEvent`).
 Without an exact match, a prefix lists the matching names, sixty at most:
 `sluaint --doc PRIM_`, `sluaint --doc lljson.`. Put `--doc` last: every
@@ -290,13 +339,13 @@ itself tells when there is something to show:
   scripts (the examples of Linden Lab's SLua guide, Suzanna Linn's scripts,
   community projects). Only lines `sluaint` reports nothing about are
   taken, and each comes with its script, its repository and its license.
-  220 functions and events have some.
-- `--notes`: the introduction, the caveats and the notes of the page of
-  Linden Lab's reference: throttles, limits, what fails silently. Linden Lab
-  has not written the SLua pages yet, so the notes are those of the LSL page
-  of the same function, and say so: the function is the same in the
-  simulator, the way LSL counts and answers is not. 402 pages have some. The
-  SLua page takes over as soon as it says something.
+  More than 200 functions and events have some.
+- `--notes`: the introduction, the caveats and the notes of the page of Linden
+  Lab's reference: throttles, limits, what fails silently. Linden Lab has not
+  written the SLua pages yet, so the notes are those of the LSL page of the
+  same function, and say so: the function is the same in the simulator, the
+  way LSL counts and answers is not. Some 400 pages have some. The SLua page
+  takes over as soon as it says something.
 
 ```
 $ sluaint --doc ll.HTTPRequest --examples
@@ -358,17 +407,35 @@ messages, the inventory, rezzing, HTTP both ways, permissions, attachments and
 the linkset data, with the limits and the forced delays of the simulator; the
 functions that compute (strings, lists, JSON, hashes...) give the right
 result; the others answer a default of the type they return, and a test
-replaces any answer with `test.stub`. Time is virtual: the clock goes from one timer to the next, so
-each fires at the time it was set for and a year of hourly timers takes a
-fraction of a second.
+replaces any answer with `test.stub`. Time is virtual: the clock goes from one
+timer to the next, so each fires at the time it was set for and a year of
+hourly timers takes a fraction of a second.
+
+What a prim looks like is played too: its color, its texture, its text, its
+place and every `PRIM_*` parameter, prim by prim and face by face, whichever
+function wrote it. A test reads and changes it:
+
+```luau
+test.case("the lamp turns red", function()
+    test.object().prims = 2                      -- before the script runs
+    local lamp = test.load("lamp.luau")
+    lamp:touch()
+    test.equal(test.prim(2).faces[0].color, vector(1, 0, 0))   -- faces count from 0
+end)
+```
+
+A script split in several files runs as it is: `--test` and `--run` put the
+modules it asks for with `require` in place, the way Linden Lab's editor
+extension does before the upload, and the checker reads their types.
 
 `sluaint --run script.luau` starts one script that way, without a test, and
 says what it printed, which functions it called and the memory it uses. The
 nine templates of the skill ship with their tests, in
 `skills/slua-dev/templates/tests/`. The whole library is described in the
 [wiki](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki/Testing-scripts).
-`--json` gives the results as data; the exit status is 0 when every test
-passed, 1 when one failed, 2 when nothing could be run.
+`--json` gives the results as data: `{"files": [{"path", "tests": [{"name",
+"passed", "message"}], "output", "error"}], "total": {"tests", "failures"},
+"ok": bool}`.
 
 A passing test says the logic is right. It does not replace a try in-world:
 there is no physics, no land and no lag, and nothing is drawn.
@@ -403,9 +470,9 @@ of the binary are skipped and the Python tools are tested alone.
   expects with markers in comments, `$[E1104]` for instance, on the line
   where each must appear, and `sluaint -A` fails on any missing or unexpected
   one. Every code that is `sluaint`'s own has a script.
-- `tests/corpus/` holds real-world code, kept byte for byte, 230 scripts
-  under MIT or CC0: the code examples of Linden Lab's SLua guide, the example
-  scripts of Suzanna Linn's guide, the SLua conformance scripts of the
+- `tests/corpus/` holds real-world code, kept byte for byte, more than 200
+  scripts under MIT or CC0: the code examples of Linden Lab's SLua guide, the
+  example scripts of Suzanna Linn's guide, the SLua conformance scripts of the
   runtime and five community projects (see its
   [README](tests/corpus/README.md)). Each script comes with a `.expected`
   file, the exact report of `sluaint` on it, so a change to a rule shows what
@@ -436,9 +503,11 @@ so it follows them, and it does so without anyone watching the repository:
 
 Each pull request says what the update does: nothing `sluaint` reports
 changed, the reports changed (with their diff), or it needs work. Once an
-update of the definitions or of the engine is on `main`, a release is
-published by itself as the next patch version (`0.1.0`, then `0.1.1`...), and
-the launcher picks it up within a day: nobody has to reinstall anything.
+update that follows a change at Linden Lab is on `main`, for the definitions
+or for the engine, a release is published by itself as the next patch version
+(`0.4.2`, then `0.4.3`...), and the launcher picks it up within a day: nobody
+has to reinstall anything. What `sluaint` itself brings comes in the same
+series of versions, described in the [`ChangeLog`](ChangeLog).
 
 Three things keep this safe:
 
@@ -452,8 +521,8 @@ Three things keep this safe:
   the new definitions hold much less than the current ones (a tenth of the
   functions gone, no index parameter left...): that is a change of format,
   to be read by a person.
-- **Real code is the witness.** The reports of `sluaint` on the 230 scripts of
-  the corpus are part of the tests: an update that changes one shows it.
+- **Real code is the witness.** The reports of `sluaint` on the scripts of the
+  corpus are part of the tests: an update that changes one shows it.
 
 By hand:
 

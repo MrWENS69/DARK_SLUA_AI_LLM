@@ -42,6 +42,9 @@ HABITS = (
     ('ll.HTTPRequest("https://example.org", { methd = "POST" }, "")', "W4002"),
     ("print(count)\ncount = 1", "E1105"),
     ("function LLEvents:touch_start(events)\n    print(events)\nend", "E1107"),
+    ('LLEvents:on("touch_start", function(_events)\n    LLTimers:every(5, function() print(1) end)\nend)', "W4010"),
+    ("_G.count = 1", "E1108"),
+    ('LLEvents:on("link_message", function(_sender, num, text, id)\n    ll.MessageLinked(LINK_THIS, num, text, id)\nend)', "W4011"),
 )
 
 
