@@ -1,3 +1,31 @@
+0.1.1: 2026-12-23
+	- the checker itself is unchanged: same SLua sources (secondlife/slua 4dcf1edddc97,
+	  Luau 0.751), same definitions (secondlife/lsl-definitions 680dd394246e), no
+	  diagnostic added, removed or reworded
+	- sluaint now follows SLua by itself while the language is in beta: every day the
+	  definitions and the SLua sources are compared with what is pinned, sluaint is
+	  rebuilt and tested with what moved, and a pull request says whether anything
+	  it reports changed. Once such an update is merged, the next patch version is
+	  published by itself, and the launcher picks it up within a day
+	- the facts of the runtime that the rules rely on (0 as an index is an error, an
+	  unknown event name is refused, a dictionary parameter is read option by
+	  option...) are recorded with the source lines that state them and checked at
+	  every build: an update of the SLua sources that changes one fails with the
+	  name of the rule to review
+	- a refresh of the definitions that holds much less than the current ones is
+	  refused instead of published
+	- skill: references/patterns.md, thirteen shapes that work in-world (the
+	  skeleton of a script, who touched, modes without state, a dialog menu, timers,
+	  a notecard reader, HTTP both ways, link messages, permissions, stored state,
+	  tables, text), and references/testing.md (what a clean report means, the
+	  test plan to hand to the human, the runtime errors and what they say). Every
+	  SLua block of both passes sluaint --strict, checked by the tests
+	- the reports are now compared on 230 real scripts instead of 26: the code
+	  examples of Linden Lab's SLua guide (CC0) and the example scripts of Suzanna
+	  Linn's guide (MIT) join the corpus, which is refreshed every week
+	- a wiki: installation, the command line, every diagnostic code, the LSL habits
+	  that fail in SLua, how to set up an assistant, how sluaint stays current
+
 0.1.0: 2026-12-23
 	- first release of sluaint, a linter for Second Life SLua scripts built on the
 	  sources of Linden Lab's SLua compiler and virtual machine (secondlife/slua),
