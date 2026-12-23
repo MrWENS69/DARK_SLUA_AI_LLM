@@ -359,7 +359,7 @@ struct Rules : Luau::AstVisitor
             }
 
         for (const Request& request : kRequests)
-            if (strcmp(member, request.function) == 0)
+            if (strcmp(member, request.function) == 0 && (isCompat || strcmp(member, "SetTimerEvent") != 0))
             {
                 std::string key = request.events[0];
                 if (!requests.count(key))
