@@ -148,11 +148,35 @@
     {
       "id": "harness-time-is-real",
       "used-by": ["src/runner.cpp: the virtual clock", "runner/sluatest.luau: test.advance"],
-      "statement": "The harness reads the real clock, and LLTimers reads the clock provider of the host: sluaint gives a virtual clock as provider and posts the timer events itself, so that a test does not wait.",
+      "statement": "The harness reads the real clock, and arms the timer event LLTimers asks for on that clock: sluaint gives a virtual clock as provider, takes the request of LLTimers itself and posts the timer events, so that a test does not wait.",
       "file": "Executor/src/Harness.cpp",
       "contains": [
         "double Harness::now() const",
-        "return lua_clock();"
+        "return lua_clock();",
+        "callbacks.setTimerEventCb = set_timer_event_cb;",
+        "mTimerStart = harness().now();"
+      ]
+    },
+    {
+      "id": "script-timer-callback",
+      "used-by": ["src/runner.cpp: timerRequested"],
+      "statement": "A script copies the function LLTimers asks its timer event with from the callbacks of its provisioner when it is created.",
+      "file": "Executor/src/Script.cpp",
+      "contains": [
+        "const HostCallbacks& callbacks = image->getProvisioner().getCallbacks();",
+        "setTimerEventCb = callbacks.setTimerEventCb;"
+      ]
+    },
+    {
+      "id": "lltimers-asks-the-host",
+      "used-by": ["src/runner.cpp: timerRequested", "runner/sluatest.luau: test.advance"],
+      "statement": "LLTimers asks its host for one timer event, after the time left until its next timer on the clock of the host, and for none when no timer is left.",
+      "file": "VM/src/llltimers.cpp",
+      "contains": [
+        "sl_state->setTimerEventCb(L, 0.0);",
+        "double current_time = sl_state->clockProvider ? sl_state->clockProvider(L) : 0.0;",
+        "double next_interval = fmax(0.000001, min_time - current_time);",
+        "sl_state->setTimerEventCb(L, next_interval);"
       ]
     }
   ]

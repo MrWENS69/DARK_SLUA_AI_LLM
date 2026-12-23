@@ -348,7 +348,9 @@ function is recorded and answered, by a small model of the world (chat and
 listeners, timers, link messages between the scripts of an object, notecards,
 HTTP both ways, permissions and attachments, the linkset data) or by a
 default of the type it returns, and a test replaces any answer with
-`test.stub`. Time is virtual: an hour of timers takes a fraction of a second.
+`test.stub`. Time is virtual: the clock goes from one timer to the next, so
+each fires at the time it was set for and a year of hourly timers takes a
+fraction of a second.
 
 `sluaint --run script.luau` starts one script that way, without a test, and
 says what it printed, which functions it called and the memory it uses. The

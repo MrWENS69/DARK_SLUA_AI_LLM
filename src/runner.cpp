@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <optional>
 
@@ -41,6 +42,55 @@ Harness* logTarget = nullptr;
 double scriptClock(lua_State*)
 {
     return virtualClock;
+}
+
+// When the LLTimers of each script next need their timer event, on the virtual clock, by the
+// reference of the handle of the script. LLTimers asks its host for that event; the harness
+// would arm it on the real clock, so the runner takes the request instead (see runFile) and
+// the library posts the event when the virtual clock gets there.
+std::map<int, double> wakeTimes;
+
+void timerRequested(lua_State* L, double interval)
+{
+    HarnessScript* script = HarnessScript::of(L);
+    if (!script)
+        return;
+    if (interval > 0)
+        wakeTimes[script->mHandleRef] = virtualClock + interval;
+    else
+        wakeTimes.erase(script->mHandleRef);
+}
+
+std::map<int, double>::iterator wakeOf(lua_State* L, int index)
+{
+    for (auto entry = wakeTimes.begin(); entry != wakeTimes.end(); ++entry)
+    {
+        lua_getref(L, entry->first);
+        bool same = lua_rawequal(L, -1, index) != 0;
+        lua_pop(L, 1);
+        if (same)
+            return entry;
+    }
+    return wakeTimes.end();
+}
+
+// host.wake(handle): when the LLTimers of that script next need the timer event, or nothing
+int hostWake(lua_State* L)
+{
+    auto entry = wakeOf(L, 1);
+    if (entry == wakeTimes.end())
+        return 0;
+    lua_pushnumber(L, entry->second);
+    return 1;
+}
+
+// host.forget(handle): the script was reset or removed, or its timer event is on its way
+int hostForget(lua_State* L)
+{
+    auto entry = wakeOf(L, 1);
+    if (entry != wakeTimes.end())
+        wakeTimes.erase(entry);
+    return 0;
 }
 
 // The real time the test itself is given, in seconds, and when it runs out (0: no limit). The
@@ -146,6 +196,16 @@ int hostAdvance(lua_State* L)
     double seconds = luaL_checknumber(L, 1);
     if (seconds > 0)
         virtualClock += seconds;
+    lua_pushnumber(L, virtualClock);
+    return 1;
+}
+
+// host.at(time): the clock moves to that time, never back
+int hostAt(lua_State* L)
+{
+    double time = luaL_checknumber(L, 1);
+    if (time > virtualClock)
+        virtualClock = time;
     lua_pushnumber(L, virtualClock);
     return 1;
 }
@@ -367,6 +427,10 @@ FileResult runFile(const std::string& path, const std::string& source, const std
         return result;
     }
     logTarget = harness.get();
+    // Every script copies this callback when it is created (Executor/src/Script.cpp): the
+    // harness put its own there, which counts on the real clock.
+    wakeTimes.clear();
+    const_cast<HostCallbacks&>(harness->getCallbacks()).setTimerEventCb = timerRequested;
     harness->push(L);
     lua_setglobal(L, "sim");
 
@@ -375,6 +439,12 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setfield(L, -2, "clock");
     lua_pushcfunction(L, hostAdvance, "advance");
     lua_setfield(L, -2, "advance");
+    lua_pushcfunction(L, hostAt, "at");
+    lua_setfield(L, -2, "at");
+    lua_pushcfunction(L, hostWake, "wake");
+    lua_setfield(L, -2, "wake");
+    lua_pushcfunction(L, hostForget, "forget");
+    lua_setfield(L, -2, "forget");
     lua_pushcfunction(L, hostFunctions, "functions");
     lua_setfield(L, -2, "functions");
     lua_pushcfunction(L, hostEvents, "events");
@@ -413,6 +483,7 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     }
 
     logTarget = nullptr;
+    wakeTimes.clear();
     harness.reset(); // before the VM it lives in
     lua_close(L);
     return result;
