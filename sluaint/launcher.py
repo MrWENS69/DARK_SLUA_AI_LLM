@@ -34,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.environ.get("SLUAINT_REPO", "MrWENS69/DARK_SLUA_AI_LLM")
 BINARY = "sluaint.exe" if os.name == "nt" else "sluaint"
 CHECK_EVERY = 24 * 3600   # seconds between two looks at the latest release while a binary is cached
+CLOCK_SKEW = 60           # seconds a stamp may be ahead of the clock and still count as recent
 MAX_DOWNLOAD = 64 * 1024 * 1024
 EXIT_NO_BINARY = 2        # the status of the binary itself for "the check could not be done"
 
@@ -174,7 +175,9 @@ def refresh_cached(cached):
     """
     stamp = os.path.join(cache_dir(), ".last-check")
     try:
-        if 0 <= time.time() - os.path.getmtime(stamp) < CHECK_EVERY:
+        # A stamp may be a moment ahead of the clock (file times and time() do not tick together,
+        # seen on Windows); one far in the future is not trusted.
+        if -CLOCK_SKEW <= time.time() - os.path.getmtime(stamp) < CHECK_EVERY:
             return cached
     except OSError:
         pass  # never looked yet

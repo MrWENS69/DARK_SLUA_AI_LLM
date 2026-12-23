@@ -172,6 +172,18 @@ class CacheTest(LauncherTestCase):
         self.assertEqual(launcher.find_binary(True), cached)
         self.assertEqual(self.logged, [])
 
+    def test_a_look_just_ahead_of_the_clock_is_recent_and_one_far_ahead_is_not(self):
+        cached = self.cached("v1.0.0")
+        stamp = os.path.join(launcher.cache_dir(), ".last-check")
+        open(stamp, "w").close()
+        self.serve({}, latest=None)
+        os.utime(stamp, (time.time() + 2, time.time() + 2))
+        self.assertEqual(launcher.find_binary(True), cached)
+        self.assertEqual(self.logged, [])
+        os.utime(stamp, (time.time() + 7 * 24 * 3600, time.time() + 7 * 24 * 3600))
+        self.assertEqual(launcher.find_binary(True), cached)
+        self.assertTrue(any("cannot query the releases" in line for line in self.logged))
+
     def test_another_latest_release_replaces_the_cached_binary(self):
         self.cached("v1.0.0", age=1000)
         description, urls = release(tag="v1.1.0")
