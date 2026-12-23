@@ -1,77 +1,60 @@
 name: Wiki
 
-# Publishes the pages of wiki/ to the GitHub wiki (the <repo>.wiki.git
-# repository) when they change on main, when a page is saved in the wiki
-# itself, and on demand. The folder is the whole wiki: a page changed or
-# removed there is changed or removed here, and an edit made in the web
-# interface is replaced by the pages of the repository, so the wiki is
-# reviewed like the rest and cannot drift from the code. The page of the
-# diagnostic codes is generated (tools/gen_error_codes.py).
-#
-# GitHub makes the wiki repository with its first page, and only from the web
-# interface: a first push is answered "Repository not found" (the workflow
-# tries it all the same). Saving any first page there starts this workflow,
-# which puts the real pages in its place.
+# Canary, on a test branch that is never merged: it replaces this workflow only here.
+# It checks for real that the sync app can open a pull request and that the workflow's own
+# identity can approve it, then closes the pull request and removes both branches.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - wiki/**
-  gollum:          # a page was saved in the wiki: put the pages of the repository back
   workflow_dispatch:
 
 permissions:
-  contents: write          # push to the wiki repository of this repository
-
-concurrency:
-  group: wiki
+  contents: read
 
 jobs:
-  publish:
+  canary:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
         with:
-          ref: ${{ github.event.repository.default_branch }}     # the pages of main, whatever started the run
-          persist-credentials: false
-      - name: Publish the pages
+          client-id: ${{ secrets.SYNC_APP_ID }}
+          private-key: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          permission-contents: read
+          permission-pull-requests: write
+      - name: A pull request opened by the app, approved by the workflow, never merged
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
         run: |
-          set -e
-          for page in wiki/*.md; do
-            name=$(basename "$page")
-            if ! echo "$name" | grep -Eq '^_?[A-Za-z0-9][A-Za-z0-9-]*\.md$'; then
-              echo "::error::unexpected page name: $name"
-              exit 1
-            fi
-          done
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
-          if git clone --quiet --depth 1 "$remote" published 2>/dev/null; then
-            find published -maxdepth 1 -type f -name '*.md' -delete
+          branch="canary/sync-identity-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "$branch"
+          echo "canary ${GITHUB_RUN_ID}" > canary.txt
+          git add canary.txt
+          git commit -q -m "canary: identity of the sync pull requests (never merged)"
+          git push -q origin "$branch"
+          printf '%s\n' "A test of the identities the automatic syncs use, started by hand: the sync app opens this pull request, the workflow's own identity approves it. It is closed without a merge by the run that opened it, and its branch removed." > body.md
+          url=$(GH_TOKEN="$APP_TOKEN" gh pr create --base main --head "$branch" \
+            --title "canary: identity of the sync pull requests (do not merge)" --body-file body.md)
+          echo "RESULT opened: $url"
+          echo "RESULT author: $(gh pr view "$url" --json author --jq .author.login)"
+          sleep 30
+          echo "RESULT runs on the head commit:"
+          gh run list --commit "$(git rev-parse HEAD)" --limit 10 --json workflowName,event,status,conclusion \
+            --jq '.[] | "RESULT   \(.workflowName) | \(.event) | \(.status) | \(.conclusion)"'
+          if gh pr review "$url" --approve --body "Canary: the workflow's identity approves a pull request opened by the sync app."; then
+            echo "RESULT approval: accepted"
           else
-            # No wiki repository yet: GitHub makes it with the first page. Try to be that first page.
-            echo "The wiki has no page yet: trying to create it with a first push"
-            mkdir published
-            git -C published init --quiet --initial-branch master
-            git -C published remote add origin "$remote"
+            echo "RESULT approval: refused"
           fi
-          cp wiki/*.md published/
-          cd published
-          git add -A
-          if git diff --cached --quiet; then
-            echo "The wiki is up to date"
-            exit 0
-          fi
-          git diff --cached --stat
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit --quiet -m "Pages of ${GITHUB_SHA}"
-          if ! git push --quiet origin HEAD:master; then
-            echo "::error::GitHub refused the push. If the wiki has no page yet, GitHub only creates it from the web interface: open https://github.com/${GITHUB_REPOSITORY}/wiki/_new and save the page as it is. This workflow then starts by itself and publishes the real pages."
-            exit 1
-          fi
-          echo "Published: https://github.com/${GITHUB_REPOSITORY}/wiki"
+          gh pr view "$url" --json reviewDecision,mergeStateStatus,mergeable \
+            --jq '"RESULT reviewDecision=\(.reviewDecision) mergeStateStatus=\(.mergeStateStatus) mergeable=\(.mergeable)"'
+          gh pr close "$url" --comment "Canary done: closed without a merge, as planned."
+          git push -q origin --delete "$branch" || echo "RESULT could not remove $branch"
+          git push -q origin --delete "${GITHUB_REF_NAME}" || echo "RESULT could not remove ${GITHUB_REF_NAME}"
