@@ -30,6 +30,8 @@ HABITS = (
     ("function LLEvents.state_entry()\n    print(1)\nend", "E1106"),
     ('LLEvents:on("touch_start", function(total)\n    for i = 1, total do\n        print(i)\n    end\nend)', "W4007"),
     ('LLEvents:on("touch_start", function(events)\n    print(ll.DetectedKey(0))\nend)', "W3022"),
+    ("for face = 1, ll.GetNumberOfSides() do\n    ll.SetAlpha(1, face)\nend", "W4009"),
+    ("ll.SetLinkPrimitiveParamsFast(LINK_THIS, { PRIM_COLOR, 0, vector(1, 0, 0) })", "W4008"),
     ("ll.SetTimerEvent(5.0)", "E1103"),
     ('ll.Listen(0, "", NULL_KEY, "")', "W4003"),
     ("local items = { 1, 2 }\nif ll.ListFindList(items, { 2 }) ~= -1 then\n    print(1)\nend", "W3022"),

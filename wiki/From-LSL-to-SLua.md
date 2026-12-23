@@ -18,6 +18,8 @@ syntax: several LSL habits compile, or almost, and then fail in-world.
 | `touch_start(integer n) { ... }`, `timer() { ... }` | a function is not called because of its name: `LLEvents:on("touch_start", handler)` | `W4006` |
 | `state_entry()` | it is no SLua event: the top-level code of the script runs when it starts | `E1106` |
 | `for (i = 0; i < n; i++)` on the count of a touch | the handler receives the touches themselves: `for _, event in events do` | `W4007` |
+| `for (f = 0; f < llGetNumberOfSides(); f++)` | faces still count from 0, unlike the rest: `for face = 0, ll.GetNumberOfSides() - 1 do` | `W4009` |
+| `llSetPrimitiveParams([PRIM_COLOR, 0, color, 1.0])` | the same list in a table, each flag with all its values: `{ PRIM_COLOR, 0, color, 1 }` | `W4008` |
 | `llDetectedKey(0)` | ask the touch: `events[1]:getKey()` | `E1104`, `W3022` |
 | `llSetTimerEvent(5.0);` | `LLTimers:every(5, handler)`, `LLTimers:once`, `LLTimers:off` | `E1103` |
 | `llListen(...)` without a `listen` event | every request needs its handler: `LLEvents:on("listen", handler)` | `W4003` |

@@ -72,6 +72,10 @@ static const std::vector<CodeInfo> kCodes = {
     {"W4005", "ZeroBasedArray", Severity::Warning, "An array read at index 0 or walked from 0: SLua arrays start at 1."},
     {"W4006", "UnregisteredHandler", Severity::Warning, "A function named like an event that nothing registers: it is never called."},
     {"W4007", "DetectedCount", Severity::Warning, "The parameter of a touch, collision or sensor handler used as a count: it is a table of DetectedEvent."},
+    {"W4008", "ParameterList", Severity::Warning, "A list of flags and values that does not follow the definitions: a value is missing, has another type, or the flag belongs to another function."},
+    {"W4009", "FaceFromOne", Severity::Warning, "A loop over the faces of a prim that starts at 1 or ends after the last one: they count from 0."},
+    {"W4010", "HandlerPilesUp", Severity::Warning, "A handler or a timer added every time an event comes, that nothing can remove."},
+    {"W4011", "MessageLoop", Severity::Warning, "A link_message handler that sends a link message to itself: it never ends."},
 };
 
 const std::vector<CodeInfo>& allCodes()

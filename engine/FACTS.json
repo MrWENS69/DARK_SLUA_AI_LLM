@@ -147,6 +147,36 @@
       ]
     },
     {
+      "id": "handlers-are-added",
+      "used-by": ["W4010", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "LLEvents:on adds the handler to the end of the ones the event has, and returns it: only LLEvents:off with that function removes it.",
+      "file": "VM/src/lllevents.cpp",
+      "contains": [
+        "// Add the wrapper to the end of the array",
+        "lua_rawseti(L, -2, lua_objlen(L, -2) + 1);",
+        "// Return the unwrapped handler so it can be unregistered later"
+      ]
+    },
+    {
+      "id": "timers-are-added",
+      "used-by": ["W4010", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "LLTimers:every adds a timer to the ones that run, and returns its handler: only LLTimers:off with that function stops it.",
+      "file": "VM/src/llltimers.cpp",
+      "contains": [
+        "// Add to the end of the timers array",
+        "// Return the passed-in handler so it can be unregistered later"
+      ]
+    },
+    {
+      "id": "faces-count-from-0",
+      "used-by": ["W4009", "runner/prims.luau"],
+      "statement": "The first face of a prim is number 0 in SLua.",
+      "file": "tests/conformance/llprim.lua",
+      "contains": [
+        "color(0,"
+      ]
+    },
+    {
       "id": "scripts-are-sandboxed",
       "used-by": ["E1108"],
       "statement": "The environment of the scripts of the SLua executor is sandboxed.",

@@ -17,6 +17,8 @@ private project.
 | `src/main.cpp` | The command line: options, files and directories, exit status. |
 | `src/engine.cpp`, `engine.h` | One script through the SLua front end: syntax, compilation, types, lints. Turns the checker's findings into diagnostics (`convert`), with the messages for LSL habits. |
 | `src/rules.cpp`, `rules.h` | The Second Life specific rules, on the syntax tree and the inferred types. One comment per rule names the fact and its source. |
+| `src/rulelists.cpp`, `rulelists.h` | The lists of flags and values (`{ PRIM_COLOR, 0, color, 1 }`), read with the shapes of the definitions (`W4008`, and what `--doc` prints of a flag). |
+| `src/ast.h` | What the rules share to read the syntax tree and the types. |
 | `src/bytecode.cpp` | Loads the compiled script in a VM and reads the line table of each function (`W4001`). |
 | `src/diagnostics.cpp` | The table of codes: code, name, severity, one-line meaning. |
 | `src/definitions.cpp` | The definitions in use: the embedded ones, or the files of the directory given with `--definitions`. |

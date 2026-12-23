@@ -40,6 +40,10 @@ FIXES = {
     "W4005": "Start at 1: `for i = 1, #t`, `t[1]`. To walk an array, `for index, value in t do`.",
     "W4006": "Register it: `LLEvents:on(\"touch_start\", touch_start)`, or name the function otherwise.",
     "W4007": "The parameter is the table of detected entities: `#events` is the count, `events[i]:getKey()` the details.",
+    "W4008": "`sluaint --doc PRIM_COLOR` says what follows a flag in a list, in order. The first problem of a list is reported: fix it and lint again.",
+    "W4009": "Write `for face = 0, ll.GetNumberOfSides() - 1 do`, or pass `ALL_SIDES` when every face gets the same.",
+    "W4010": "Register the handler once, at the top level. For a timer, keep what `LLTimers:every` returns and call `LLTimers:off` on it before starting the next one.",
+    "W4011": "Send to other prims (`LINK_ALL_OTHERS`, `LINK_ALL_CHILDREN`), or test the number or the text of the message before answering.",
 }
 
 

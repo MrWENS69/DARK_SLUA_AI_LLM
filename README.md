@@ -115,6 +115,10 @@ exit codes. Both get definitions that match the live grid.
 | `W4005` | An array read at index 0, or walked with `for i = 0, #t - 1`. |
 | `W4006` | A function named like an event that nothing registers: it is never called. |
 | `W4007` | The parameter of a touch, collision, sensor or damage handler used as a count: it is a table of `DetectedEvent`. |
+| `W4008` | A list of flags and values (`ll.SetLinkPrimitiveParamsFast`, `ll.ParticleSystem`, `ll.GetObjectDetails`...) that does not follow Linden Lab's definitions: a value is missing or has another type, or the flag belongs to another function. |
+| `W4009` | A loop over the faces of a prim that starts at 1: faces count from 0, in SLua too. |
+| `W4010` | A handler or a timer added every time an event comes, that nothing can remove. |
+| `W4011` | A `link_message` handler that sends a link message to itself, without end. |
 
 `sluaint --codes` lists every code;
 [`skills/slua-dev/references/error-codes.md`](skills/slua-dev/references/error-codes.md)

@@ -85,6 +85,13 @@ that break code written by people, and models, who know LSL or another Lua.
   next frame. A timer that is more than 2 seconds late fires once and resumes
   its schedule instead of catching up. *(guide: timers)*
 - A script may have several timers at once. *(guide: timers)*
+- `LLEvents:on` and `LLTimers:every` add to a list, whatever it holds already:
+  called inside a handler, they add one more each time it runs, and a function
+  written on the spot whose value was not kept can never be removed. *(VM:
+  lllevents.cpp, llltimers.cpp; guides: events, timers, "Common Pitfalls")*
+- `ll.MessageLinked` to `LINK_THIS` or `LINK_SET` reaches the script that
+  sends: from a `link_message` handler, without a test, it never ends.
+  *(guide: events, "Infinite Loops")*
 - A request whose answer is an event needs a handler for it: `ll.Listen` and
   `listen`, `ll.Sensor` or `ll.SensorRepeat` and `sensor` or `no_sensor`,
   `ll.RequestURL` and `http_request`, `ll.HTTPRequest` and `http_response`,
