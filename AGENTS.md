@@ -32,8 +32,8 @@ private project.
 | `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop (`SKILL.md`), the verified facts (`slua-for-ai.md`), the patterns and the testing guide, whose every SLua block is linted by the tests, the code table, templates. |
 | `wiki/` | The pages of the GitHub wiki, one Markdown file per page, published by `wiki.yml` when they change on main. The folder is the whole wiki. `tests/test_wiki.py` checks the links, that every option is documented and that each code a page names is the one the checker reports. |
-| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `wiki.yml` (publishes `wiki/`), `dependabot-auto-merge.yml`. |
-| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `next-release.sh` (which tag a commit of main gets), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `wiki.yml` (publishes `wiki/`), `prune-branches.yml` (removes the branch of a pull request that is over), `dependabot-auto-merge.yml`. |
+| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `next-release.sh` (which tag a commit of main gets), `prune-branches.sh` (which branches go), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
 
 ## Build and test
 
@@ -169,8 +169,13 @@ changed: check that the definitions and the engine followed.
 
 - One topic per commit, imperative subject, body explains why.
 - `main` is protected: every change lands through a pull request with a
-  passing CI. One issue, one branch, one pull request; the branch is deleted
-  when it is merged.
+  passing CI. One issue, one branch, one pull request.
+- A branch goes when its pull request does. GitHub deletes it when the pull
+  request is merged; `prune-branches.yml` removes the others after every
+  change of `main` and every day: the branch of a pull request closed
+  without a merge, or merged before that setting was on. A branch that has
+  an open pull request, no pull request yet, or commits pushed after its pull
+  request ended is never touched. No branch is left behind on purpose.
 - A release is a pull request that sets `sluaint/_version.py` and adds the
   entry of the version at the top of `ChangeLog` (`X.Y.Z: YYYY-MM-DD`, then
   tab-indented `- ` items: they are the release notes). When it reaches
