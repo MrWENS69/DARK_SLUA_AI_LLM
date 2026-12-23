@@ -25,6 +25,13 @@ class ChangeLogTest(unittest.TestCase):
         for line in (ROOT / "ChangeLog").read_text(encoding="utf-8").splitlines():
             self.assertRegex(line, r"^(\d+\.\d+\.\d+: \d{4}-\d{2}-\d{2}|\t- \S.*|\t  \S.*|)$")
 
+    def test_a_build_follows_the_version_of_the_file(self):
+        """The cache of a build directory only holds a version that was asked for."""
+        cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn('set(SLUAINT_VERSION "" CACHE STRING', cmake)
+        self.assertIn('CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sluaint/_version.py"', cmake)
+        self.assertIn('"SLUAINT_VERSION=\\"${reported_version}\\""', cmake)
+
     def test_the_release_workflow_builds_what_the_launcher_asks_for(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         packaging = (ROOT / ".github" / "packaging.sh").read_text(encoding="utf-8")
