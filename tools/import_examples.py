@@ -68,6 +68,7 @@ SOURCES = {
         "candidates": "tests/conformance/ll*.lua",
     },
     "learn-lua": {
+        "notes": True,          # the reference pages of this repository are the notes of `sluaint --doc --notes`
         "repo": "secondlife/create",
         "license": "CC0-1.0",
         "holder": "Linden Research, Inc., which dedicates the code examples of its documentation to the public domain",
@@ -300,14 +301,23 @@ def import_source(name, source, commit, local, latest):
             found, date = checkout(source["repo"], wanted, tree)
         scripts, candidates = collect(name, source, tree)
         license_text = (tree / source["license_file"]).read_bytes()
+        notes_changed = False
+        if source.get("notes"):
+            import build_examples
+            notes_changed = build_examples.notes_changed(tree) if latest else build_examples.write_notes(tree, found, date)
 
     note = ""
     if candidates:
         note = "; upstream files not in the corpus: " + ", ".join(candidates[:12]) + (", ..." if len(candidates) > 12 else "")
-    if latest and pinned and scripts == current_scripts(name):
+    if latest and pinned and scripts == current_scripts(name) and not notes_changed:
         return "%s: unchanged at %s%s" % (name, pinned[:12], note)       # the head moved, the scripts did not
 
     folder = CORPUS / name
+    if latest and source.get("notes"):
+        import build_examples
+        with tempfile.TemporaryDirectory() as again:      # the checkout is gone: the notes are written from a new one
+            checkout(source["repo"], found, again)
+            build_examples.write_notes(again, found, date)
     for target, data in scripts.items():
         _write(folder / target, data)
     _write(folder / "LICENSE", license_text)
@@ -395,6 +405,10 @@ def main(argv=None):
         return 2
     changed = refresh_expected(sluaint)
     print("%d script(s), %d .expected file(s) rewritten" % (len(scripts()), changed))
+    # the examples of `sluaint --doc --examples` are taken from the lines these reports say nothing about
+    import build_examples
+    if build_examples.write_examples():
+        print("examples/slua_examples.json rewritten")
     return 0
 
 

@@ -97,7 +97,11 @@ class BinaryTest(unittest.TestCase):
         for document in (SKILL / "SKILL.md", SKILL / "references" / "slua-for-ai.md", ROOT / "README.md"):
             # the names that follow, separated by single spaces
             for line in re.findall(r"sluaint --doc ((?:[^\s`(#]+ ?)+)", document.read_text(encoding="utf-8")):
-                names.update(word for word in line.split() if not word.startswith("-") and word not in ("NAME", "NAME..."))
+                for word in line.split():
+                    if word.startswith("-"):
+                        break                      # an option ends the names: what follows describes it
+                    if word not in ("NAME", "NAME..."):
+                        names.add(word)
         self.assertGreater(len(names), 5)
         for name in sorted(names):
             done = subprocess.run([BINARY, "--doc", name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)

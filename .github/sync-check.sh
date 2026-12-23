@@ -46,7 +46,7 @@ else
   } > sync-tests.txt
 fi
 
-git diff --stat -- tests/corpus skills wiki | tail -n 40 > sync-diff.txt
+git diff --stat -- tests/corpus skills wiki examples | tail -n 40 > sync-diff.txt
 git diff -- 'tests/corpus/**/*.expected' skills wiki | head -n 300 >> sync-diff.txt
 rm -f sync-tests-run.txt sync-build.txt
 echo "state: $state"

@@ -5,7 +5,8 @@ name: Update corpus
 # them, run the tests and open a pull request. Two of the sources are the
 # SLua guide of Linden Lab and the one of Suzanna Linn: when the language
 # changes, their examples change, and the diff of the reports shows what
-# sluaint makes of it. The pull request is labelled automerge (see
+# sluaint makes of it. The examples and the notes of `sluaint --doc` come from
+# the same sources and are rewritten with them. The pull request is labelled automerge (see
 # sync-automerge.yml).
 
 on:
@@ -47,14 +48,14 @@ jobs:
       - name: Detect changes
         id: diff
         run: |
-          git add -A tests/corpus
-          if git diff --cached --quiet -- tests/corpus; then
+          git add -A tests/corpus examples
+          if git diff --cached --quiet -- tests/corpus examples; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             # the pins of the sources name this refresh: the same state is never proposed twice
             echo "id=$(cat tests/corpus/*/SOURCE.txt | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
-            git diff --cached --stat -- tests/corpus | tail -n 40 > corpus-diff.txt
+            git diff --cached --stat -- tests/corpus examples | tail -n 40 > corpus-diff.txt
             git diff --cached -- 'tests/corpus/**/*.expected' | head -n 300 >> corpus-diff.txt
           fi
       - name: Tests with the new corpus
@@ -69,6 +70,7 @@ jobs:
           name: corpus
           path: |
             tests/corpus/
+            examples/
             summary.txt
             corpus-diff.txt
 
@@ -125,4 +127,4 @@ jobs:
           } > body.md
           rm -f summary.txt corpus-diff.txt
           # the tests passed with the new corpus: it only changes test data
-          AUTOMERGE=true sh .github/open-sync-pr.sh corpus "$ID" "corpus: refresh from upstream" body.md tests/corpus
+          AUTOMERGE=true sh .github/open-sync-pr.sh corpus "$ID" "corpus: refresh from upstream" body.md tests/corpus examples

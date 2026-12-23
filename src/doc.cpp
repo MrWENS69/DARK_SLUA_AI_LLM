@@ -1,5 +1,7 @@
 #include "doc.h"
 
+#include "examples.h"
+
 #include "reference.h"
 #include "util.h"
 
@@ -242,6 +244,95 @@ std::string card(const Reference& reference, const Entry& entry)
     return out;
 }
 
+// The page of Linden Lab's reference that the notes of an entry are read from: the LSL name of a
+// function, the name of an event.
+std::string notesPage(const Entry& entry)
+{
+    std::string kind = entry.kind;
+    if (kind == "event")
+        return entry.name;
+    return kind == "function" ? entry.data->text("lsl") : std::string();
+}
+
+std::string indented(const std::string& text, const char* margin)
+{
+    std::string out;
+    size_t start = 0;
+    while (start <= text.size())
+    {
+        size_t end = text.find('\n', start);
+        std::string line = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        out += line.empty() ? "\n" : margin + line + "\n";
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    return out;
+}
+
+// What LSL says differently: said above notes that were written for the LSL function.
+const char kLslNotes[] = "The function is the same in the simulator, but the page was written for LSL: what it says about "
+                         "counting from 0, TRUE and FALSE, -1 for \"not found\", lists and LSL types is not how SLua does it.";
+
+// The lines added to a card: the examples, the notes, or one line that says there are some.
+std::string extras(const Entry& entry, const DocOptions& options)
+{
+    const Examples& data = Examples::get();
+    if (!data.error.empty())
+        return std::string();
+    const Json* examples = data.examplesOf(entry.name);
+    std::string page = notesPage(entry);
+    const Json* notes = page.empty() ? nullptr : data.notesOf(page);
+    std::string out;
+
+    if (options.examples)
+    {
+        if (!examples)
+            out += "  examples: none in the published scripts sluaint is tested on\n";
+        else
+        {
+            out += "  examples, from published scripts (lines sluaint reports nothing about):\n";
+            for (const Json& example : examples->array)
+            {
+                const Json* source = data.sourceOf(example.text("source"));
+                const Json* line = example.get("line");
+                out += "    " + example.text("source") + "/" + example.text("file") + ":" + number(line ? line->number : 0);
+                if (source)
+                    out += " (" + source->text("repository") + ", " + source->text("license") + ")";
+                out += "\n" + indented(example.text("code"), "      ");
+            }
+        }
+    }
+    if (options.notes)
+    {
+        if (!notes)
+            out += "  notes: none on Linden Lab's reference page\n";
+        else
+        {
+            bool lsl = notes->text("language") != "SLua";
+            out += "  notes, from Linden Lab's " + notes->text("language") + " reference page of " + page + " (" + notes->text("license") + ")";
+            out += lsl ? std::string(". ") + kLslNotes + "\n" : std::string(":\n");
+            for (const Json& section : notes->get("sections")->array)
+                out += "    " + section.text("heading") + "\n" + indented(section.text("text"), "      ");
+        }
+    }
+    if (!options.examples && !options.notes && (examples || notes))
+    {
+        out += "  more:";
+        if (examples)
+            out += " " + number(double(examples->array.size())) + " example" + (examples->array.size() == 1 ? "" : "s") + " with --examples";
+        if (notes)
+        {
+            out += examples ? ", " : " ";
+            for (size_t i = 0; i < notes->get("sections")->array.size(); ++i)
+                out += std::string(i ? ", " : "") + lower(notes->get("sections")->array[i].text("heading"));
+            out += " with --notes";
+        }
+        out += "\n";
+    }
+    return out;
+}
+
 std::string shortLine(const Entry& entry)
 {
     std::string kind = entry.kind;
@@ -259,7 +350,7 @@ std::string shortLine(const Entry& entry)
     return entry.name + " (removed from SLua)";
 }
 
-std::string entryJson(const Entry& entry)
+std::string entryJson(const Entry& entry, const DocOptions& options)
 {
     std::string out = "{\"name\": " + jsonString(entry.name) + ", \"kind\": " + jsonString(entry.kind);
     for (const auto& [name, value] : entry.data->object)
@@ -268,13 +359,39 @@ std::string entryJson(const Entry& entry)
         std::string field = name == "kind" ? (std::string(entry.kind) == "type" ? "type-kind" : "was") : name;
         out += ", " + jsonString(field) + ": " + dumpJson(value);
     }
+    const Examples& data = Examples::get();
+    if (options.examples && data.error.empty())
+    {
+        if (const Json* examples = data.examplesOf(entry.name))
+        {
+            out += ", \"examples\": [";
+            for (size_t i = 0; i < examples->array.size(); ++i)
+            {
+                // each example carries where it comes from: it must not travel without it
+                const Json& example = examples->array[i];
+                std::string item = dumpJson(example);
+                if (const Json* source = data.sourceOf(example.text("source")))
+                    for (const char* field : {"repository", "commit", "license", "copyright"})
+                        item.insert(item.size() - 1, ", " + jsonString(field) + ": " + jsonString(source->text(field)));
+                out += (i ? ", " : "") + item;
+            }
+            out += "]";
+        }
+    }
+    if (options.notes && data.error.empty())
+    {
+        std::string page = notesPage(entry);
+        if (const Json* notes = page.empty() ? nullptr : data.notesOf(page))
+            out += ", \"notes\": " + dumpJson(*notes);
+    }
     return out + "}";
 }
 
 } // namespace
 
-int showDoc(const std::vector<std::string>& names, bool json)
+int showDoc(const std::vector<std::string>& names, const DocOptions& options)
 {
+    const bool json = options.json;
     const Reference& reference = Reference::get();
     if (!reference.error.empty())
     {
@@ -328,7 +445,7 @@ int showDoc(const std::vector<std::string>& names, bool json)
             results += std::string(results.empty() ? "" : ",\n") + "    {\"query\": " + jsonString(query) + ", \"exact\": " +
                        (exact ? "true" : "false") + ", \"matches\": [";
             for (size_t i = 0; i < matches.size(); ++i)
-                results += std::string(i ? ",\n      " : "\n      ") + entryJson(*matches[i]);
+                results += std::string(i ? ",\n      " : "\n      ") + entryJson(*matches[i], options);
             results += matches.empty() ? "]}" : "\n    ]}";
             continue;
         }
@@ -336,7 +453,7 @@ int showDoc(const std::vector<std::string>& names, bool json)
             text += query + ": no function, event, constant or type with that name or prefix\n";
         else if (exact)
             for (const Entry* match : matches)
-                text += (text.empty() ? "" : "\n") + card(reference, *match);
+                text += (text.empty() ? "" : "\n") + card(reference, *match) + extras(*match, options);
         else
         {
             text += (text.empty() ? "" : "\n") + query + ": " + std::to_string(matches.size()) + " name" +
@@ -348,9 +465,14 @@ int showDoc(const std::vector<std::string>& names, bool json)
         }
     }
     if (json)
+    {
         text = "{\n  \"source\": " + jsonString(reference.document.text("source")) + ",\n  \"commit\": " +
-               jsonString(reference.document.text("commit")) + ",\n  \"date\": " + jsonString(reference.document.text("date")) +
-               ",\n  \"results\": [\n" + results + "\n  ]\n}\n";
+               jsonString(reference.document.text("commit")) + ",\n  \"date\": " + jsonString(reference.document.text("date"));
+        if (options.notes)
+            if (const Json* source = Examples::get().notes.get("source"))
+                text += ",\n  \"notes_source\": " + dumpJson(*source);
+        text += ",\n  \"results\": [\n" + results + "\n  ]\n}\n";
+    }
     fwrite(text.data(), 1, text.size(), stdout);
     return missing ? 1 : 0;
 }

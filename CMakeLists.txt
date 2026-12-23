@@ -102,6 +102,8 @@ endfunction()
 embed(sluaint_definitions definitions/secondlife.d.luau)
 embed(sluaint_definitions_newsolver definitions/secondlife_newsolver.d.luau)
 embed(sluaint_reference definitions/slua_doc.json)
+embed(sluaint_examples examples/slua_examples.json)
+embed(sluaint_notes examples/slua_notes.json)
 
 # --- sluaint ----------------------------------------------------------------
 
@@ -112,6 +114,7 @@ add_executable(sluaint
     src/diagnostics.cpp
     src/doc.cpp
     src/engine.cpp
+    src/examples.cpp
     src/json.cpp
     src/reference.cpp
     src/report.cpp
@@ -120,6 +123,8 @@ add_executable(sluaint
     "${generated}/sluaint_definitions.cpp"
     "${generated}/sluaint_definitions_newsolver.cpp"
     "${generated}/sluaint_reference.cpp"
+    "${generated}/sluaint_examples.cpp"
+    "${generated}/sluaint_notes.cpp"
 )
 target_include_directories(sluaint PRIVATE src)
 target_compile_definitions(sluaint PRIVATE
