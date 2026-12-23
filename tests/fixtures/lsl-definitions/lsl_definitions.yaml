@@ -1,0 +1,135 @@
+%YAML 1.2
+---
+# Reduced copy, for the tests of update_definitions.py.
+constants:
+  PUBLIC_CHANNEL:
+    tooltip: The open chat channel.
+    type: integer
+    value: 0
+  OLD_FLAG:
+    tooltip: An old flag.
+    type: integer
+    value: 0x10
+    slua-deprecated:
+      use: NEW_FLAG
+  REZ_TORQUE:
+    private: true
+    tooltip: Not offered to scripts.
+    type: integer
+    value: 1
+  NEW_FLAG:
+    tooltip: Only in the canonical file.
+    type: integer
+    value: 0x20
+  NEW_KEY:
+    tooltip: A key constant.
+    type: string
+    slua-type: uuid
+    value: 00000000-0000-0000-0000-000000000000
+  'TRUE':
+    tooltip: A boolean TRUE value.
+    type: integer
+    value: 1
+    slua-removed: true
+events:
+  listen:
+    arguments:
+    - channel:
+        tooltip: Chat channel where the message appeared.
+        type: integer
+    - name:
+        tooltip: Name of the sender.
+        type: string
+    - id:
+        tooltip: UUID of the sender.
+        type: key
+    - msg:
+        tooltip: Spoken text.
+        type: string
+    tooltip: Triggered when a chat message is received.
+  touch_start:
+    arguments:
+    - num_detected:
+        tooltip: Number of touches.
+        type: integer
+    detected-semantics: true
+    tooltip: Triggered when an avatar first touches the object.
+  state_entry:
+    arguments: []
+    slua-removed: true
+    tooltip: Triggered on entering a state.
+functions:
+  llSay:
+    arguments:
+    - channel:
+        tooltip: Chat channel.
+        type: integer
+    - msg:
+        tooltip: Text to say.
+        type: string
+    energy: 10.0
+    return: void
+    sleep: 0.0
+    tooltip: Says msg on channel.
+  llGetSubString:
+    arguments:
+    - src:
+        tooltip: Source string.
+        type: string
+    - start_index:
+        tooltip: Start.
+        type: integer
+        index-semantics: true
+    - end_index:
+        tooltip: End.
+        type: integer
+        index-semantics: true
+    energy: 10.0
+    pure: true
+    return: string
+    sleep: 0.0
+    tooltip: Returns a substring.
+  llListFindList:
+    arguments:
+    - src:
+        tooltip: List to search.
+        type: list
+    - test:
+        tooltip: Elements to find.
+        type: list
+    energy: 10.0
+    index-semantics: true
+    return: integer
+    sleep: 0.0
+    tooltip: Returns the index of test in src (-1 if not found).
+  llEmail:
+    arguments:
+    - address:
+        tooltip: Destination.
+        type: string
+    energy: 10.0
+    requires-permission:
+    - PERMISSION_DEBIT
+    return: void
+    sleep: 20.0
+    tooltip: Sends an email.
+  llSetTimerEvent:
+    arguments:
+    - sec:
+        tooltip: Interval.
+        type: float
+    energy: 10.0
+    return: void
+    slua-removed: true
+    sleep: 0.0
+    tooltip: Sets the timer.
+  llPointAt:
+    arguments:
+    - pos:
+        tooltip: Where to point.
+        type: vector
+    energy: 10.0
+    private: true
+    return: void
+    sleep: 0.0
+    tooltip: Not offered to scripts.

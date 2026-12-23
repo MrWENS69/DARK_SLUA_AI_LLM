@@ -1,0 +1,4 @@
+{
+  "@sl-slua/global/ll.Say": {"documentation": "Says.", "learn_more_link": "https://wiki.secondlife.com/wiki/LlSay"},
+  "@sl-slua/global/PUBLIC_CHANNEL": {"documentation": "Value: 0"}
+}
