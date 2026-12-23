@@ -74,14 +74,19 @@ they are the examples to start from.
 A test file is a Luau script. It has what a script has (`lljson`, `vector`,
 `uuid`, every constant) and the table `test`.
 
+**Who**: where a function takes `who`, it is an avatar of `test.avatar`, a key
+(`test.OWNER`, or `test.AVATAR` for somebody else), fields such as
+`{ key =, name =, group = true }`, or nothing for the owner.
+
 ### Tests
 
 | Function | What it does |
 | --- | --- |
-| `test.case(name, action)` | one test. Each starts from an empty world, and the others run whatever happens to it |
+| `test.case(name, action)` | one test. Each starts from an empty world, at the same time of the clock, and the others run whatever happens to it |
 | `test.equal(actual, expected, what)` | fails unless the two are the same; tables are compared in depth, a uuid equals its text |
 | `test.ok(condition, what)` | fails when the condition is false |
 | `test.fails(action, text)` | the function must raise an error, whose message must contain `text` if given |
+| `test.strict()` | until the end of the case, a function that returns something and that nobody plays is an error, not a default |
 | `test.patience(seconds)` | how long, in real seconds, a script may take before the test says it never ends (5 by default) |
 | `test.limit(seconds)` | how long, in real seconds, a test case may take before it is stopped (60 by default): the next ones still run |
 
@@ -89,7 +94,7 @@ A test file is a Luau script. It has what a script has (`lljson`, `vector`,
 
 | Function | What it does |
 | --- | --- |
-| `test.load(path, options)` | loads a script, named from the folder of the test file, and runs its top-level code. Options: `name`, `link` (its link number, 1 by default), `memory_limit`, `expect_fault` (the top-level code is expected to fail) |
+| `test.load(path, options)` | loads a script, named from the folder of the test file, and runs its top-level code. Options: `object` (of `test.object`), `name`, `link` (its link number, 1 by default), `memory_limit`, `expect_fault` (the top-level code is expected to fail) |
 | `script:reset()` | resets it as the owner would: variables, listeners and timers are gone, the linkset data stays |
 | `script:expect_fault()` | the script is expected to fail: the test goes on, and `script.fault` (`kind`, `text`) tells why |
 | `script:memory()` | the bytes the script uses, as the machine counts them |
@@ -101,54 +106,91 @@ A test file is a Luau script. It has what a script has (`lljson`, `vector`,
 
 | Function | What it does |
 | --- | --- |
-| `script:touch(who)` | a `touch_start`. `who` is a key, or fields: `{ key =, name =, group = true, face = 2, pos =, link = }`. Several arguments, several touches |
-| `script:detected(event, who)` | the same for any event that carries who did it: `collision_start`, `sensor`... |
-| `script:hear(channel, message, from)` | something said on a channel. Delivered only if the script listens for it, as in-world; returns whether it was |
+| `script:touch(who)` | a click: `touch_start`, `touch`, `touch_end`. Fields: `face`, `st`, `uv`, `pos`, `link`... Several arguments, several people at once |
+| `script:collide(who)` | `collision_start`, `collision`, `collision_end` |
+| `script:detected(event, who)` | one event that carries who did it |
+| `script:hear(channel, message, who)` | something said on a channel, for this script. Delivered only if it listens for it, as in-world; returns whether it was |
+| `test.say(channel, message, who)` | the same for every script, twenty metres around the avatar; returns how many heard it |
+| `test.click(button, who)` | a button of the dialog the avatar has on the screen. It must be one of its buttons; returns whether a script was still listening |
+| `test.enter(text, who)` | the text box the avatar has on the screen, filled in |
 | `script:grant(permissions)` | answers a permission request: what was asked for, or the mask given |
-| `script:attach(avatar, point)` | worn by the owner, or by the avatar given |
+| `test.permissions(answer)` | answers them all from here on: `true`, `false`, or a function of the agent and the mask |
+| `script:attach(who, point)` | worn by the avatar |
 | `script:detach()` | taken off |
-| `script:request(method, body)` | a request to the URL the script asked for; returns the key the script answers to |
-| `script:post(event, ...)` | any event, with the arguments of its handler: `script:post("changed", CHANGED_OWNER)`. The name and the arguments are checked |
+| `script:rez(parameter, text)` | rezzed again, with a start parameter and a start string |
+| `script:changed(flags)` | `script:changed(CHANGED_INVENTORY)`; a new region or its restart takes the URLs away |
+| `script:pay(amount, who)` | the object is paid |
+| `script:request(method, body, options)` | a request to the URL the script asked for. Options: `path`, `query`, `headers`. Returns the key of the request, and the answer: `status`, `body`, `content_type` |
+| `script:post(event, ...)` | any event, with the arguments of its handler: `script:post("control", test.OWNER, CONTROL_FWD, CONTROL_FWD)`. The name and the arguments are checked |
 | `test.advance(seconds)` | lets time pass: the clock goes from one timer to the next, each fires at the time it was set for |
 | `test.time()` | the virtual clock |
 | `test.respond(request, status, body, metadata)` | the answer to an HTTP request the script made |
+| `test.http(handler)` | answers them all from here on: a function of the request that returns the status and the body |
 
-### What the script did
+`attach`, `rez`, `changed` and `pay` reach every script of the object.
+
+### What a script did, checked
+
+A check that fails says what happened instead: `door.luau did not say
+"open"; it said OwnerSay "locked"`.
+
+| Function | What it checks |
+| --- | --- |
+| `script:expect_said(text, options)` | it said something that contains the text. Options: `channel`, `to`, `how` (`"Say"`, `"OwnerSay"`, `"debug"`...), `exact = true` |
+| `script:expect_not_said(text, options)` | it did not |
+| `script:expect_dialog(options)` | an avatar has a dialog of the script on the screen. Options: `to`, `text`, `buttons`. Returns the dialog |
+| `script:expect_no_dialog(who)` | the avatar has none |
+| `script:expect_call(name, ...)` | it called an `ll` function, with these first arguments if they are given. Returns the call |
+| `script:expect_no_call(name)` | it never did |
+| `script:expect_listening(channel)` | it has a listener, on that channel if it is given |
+| `script:expect_no_listener()` | it has none left |
+| `script:expect_request(options)` | it sent an HTTP request. Options: `url`, `method`, `body`. Returns the request |
+| `script:expect_no_request()` | it sent none |
+| `script:expect_message(options)` | it sent a link message. Options: `num`, `text`, `id`, `link` |
+
+### What a script did, read
 
 | Function | What it gives |
 | --- | --- |
 | `script:calls(name)` | its calls to an `ll` function, oldest first: `script:calls("SetText")[1].args` |
 | `test.calls(name)` | the same for every script |
-| `script:chat()` | what it said: `{ how = "Say", channel = 0, text = "...", to = key }` for `Say`, `Whisper`, `Shout`, `RegionSay`, `RegionSayTo`, `OwnerSay`, `InstantMessage` |
-| `test.requests()` | the HTTP requests: `{ script, id, url, parameters, body }`. `parameters` is what the script wrote, a list or a dictionary: `request.parameters.method` |
-| `test.data()` | the linkset data, by name; a test may write to it before loading a script |
+| `script:chat()` | what it said: `{ how = "Say", channel = 0, text = "...", to = key }`. What the simulator shouts about a wrong call is there too, with `how = "debug"` |
+| `test.chat()` | the same for every script |
+| `test.dialog(who)` | the dialog on the screen of an avatar: `script`, `text`, `buttons`, `channel`, `textbox`, or `nil` |
+| `test.requests()` | the HTTP requests: `script`, `id`, `url`, `method`, `headers`, `mimetype`, `body`, `response`, and `parameters`, what the script wrote |
+| `test.data(object)` | the linkset data, by name; a test may write to it before loading a script |
 
 ### The world
 
 | Function | What it does |
 | --- | --- |
-| `test.stub(name, answer)` | the answer of an `ll` function, for every script: a value, or a function of the script and of the arguments. `test.stub("GetObjectDesc", "debug")`. A function the machine computes itself cannot be replaced, and the test is told so |
+| `test.avatar(name, fields)` | somebody in the region: `test.avatar("Jane Doe", { pos = vector(130, 128, 25) })`. Fields: `key`, `username`, `display_name`, `group`, `pos`, `online` |
+| `test.object(fields)` | another object, for `test.load`. Fields: `key`, `name`, `desc`, `owner`, `group`, `pos`, `rot`, `scale`, `prims`. Without fields, the object the scripts are in by default: `test.object().desc = "debug"` |
+| `test.objects()` | every object, with the ones the scripts rezzed |
+| `test.notecard(name, content, options)` | puts a notecard in the object: text, or a table of lines. Options: `object`, `cached` |
+| `test.item(name, kind, options)` | puts another item in it: `test.item("ball", INVENTORY_OBJECT)` |
+| `test.stub(name, answer)` | the answer of an `ll` function, for every script: a value, or a function of the script and of the arguments. A function the machine computes itself cannot be replaced, and the test is told so |
 | `script:stub(name, answer)` | the same for one script |
-| `test.notecard(name, content)` | puts a notecard in the object: text, or a table of lines |
-
-`test.OWNER`, `test.AVATAR` (somebody else) and `test.OBJECT` are the keys
-the world answers with.
 
 ## What the world plays by itself
 
 | Area | What happens |
 | --- | --- |
-| Chat | everything said is recorded; `ll.Listen`, `ll.ListenRemove` and `ll.ListenControl` are real filters for `script:hear`. What a script says is not carried to the other scripts of the test: say it to them with `script:hear` |
-| Timers | `LLTimers` on the virtual clock, each timer at the time it was set for, and a script gets its timer event once a frame at most (45 frames a second); `llcompat.SetTimerEvent` for ported scripts; `ll.Sleep` moves the clock; `ll.GetTime` counts from the start of the script |
-| Scripts of one object | `ll.MessageLinked` delivers `link_message` to the scripts loaded in the test, by link number |
-| Notecards | `ll.GetNotecardLine`, `ll.GetNumberOfNotecardLines` and `ll.GetNotecardLineSync` read what `test.notecard` put there, through `dataserver` |
-| HTTP | `ll.HTTPRequest` is recorded and answered with `test.respond`; `ll.RequestURL` grants a URL through `http_request` |
-| Permissions and attachments | `ll.RequestPermissions`, `ll.GetPermissions`, `ll.GetAttached`, with `script:grant` and `script:attach` |
-| Storage | the linkset data, shared by the scripts and kept across a reset, with a `linkset_data` event for every change |
+| Chat | heard by the scripts of the other objects that listen for it, 10, 20 or 100 metres around, never by the object that speaks. 65 listeners at most; the same filter twice is one listener |
+| Dialogs | shown to the avatar, and refused with the message of the simulator when the text is empty or too long, with more than 12 buttons, or with a label over 24 bytes |
+| Timers | `LLTimers` on the virtual clock, each timer at the time it was set for, and a script gets its timer event once a frame at most (45 frames a second); `llcompat.SetTimerEvent` for ported scripts |
+| Clock | `os.time`, `os.date`, `os.clock` and the `ll` functions read the virtual clock. `ll.Sleep` moves it, and so does a function that makes the script wait: `ll.SetPos` 0.2 second, `ll.InstantMessage` 2, as the definitions say |
+| Objects | name, description, position, rotation and size, which a script changes and reads back; `ll.GetObjectDetails` |
+| Avatars | names, group, position and presence, `ll.RequestAgentData` and the other lookups |
+| Scripts of one object | `ll.MessageLinked` by link number, `ll.ResetOtherScript`, `ll.SetScriptState`; `ll.ResetScript` runs the script again, `ll.Die` ends every script of the object. The link number is 0 in an object of one prim |
+| Inventory | counted, named, removed. `ll.GetNotecardLineSync` answers `NAK` for a notecard no script has read yet, unless it was put there with `cached = true` |
+| Rezzing | `ll.RezObject` and `ll.RezObjectWithParams` create the object when it is in the inventory, with its start parameter |
+| Sensors | avatars and objects in range and in the arc, nearest first, eight at most |
+| HTTP | 25 requests in 20 seconds for an object, then `NULL_KEY`; a body cut at 2048 bytes or at the length asked for; the answer reaches every script of the prim. A URL is granted through `http_request`, with its headers and its content type |
+| Permissions and attachments | asked, granted by the test, read back |
+| Linkset data | shared by the scripts and kept across a reset, protected entries, 128 KiB, regular expressions, a `linkset_data` event for every change |
 | Indexes | `ll` counts from 1, refuses 0 with the error of the machine and answers `nil` when nothing is found; `llcompat` counts from 0 and answers -1 |
-| Clock | `os.time`, `os.date`, `os.clock`, `ll.GetTime` and `ll.GetUnixTime` read the virtual clock |
 | Random numbers | drawn, and the same at every run |
-| The script itself | `ll.ResetScript` runs the script again, `ll.Die` ends it |
 
 A function that only computes a result gives the right one. Part of them is
 the real code of the machine; the others (`ll.SubStringIndex`, `ll.ListSort`,
@@ -157,8 +199,10 @@ the library, and a few that nobody describes well enough
 (`ll.XorBase64Strings`) fail with their name until the test gives the answer.
 The order of `ll.ListSort` on a list that mixes types is a best guess.
 
-Everything else answers its default until a test says otherwise: there is no
-physics, no inventory but notecards, no other object, no money.
+Every other function is recorded and answers a default of its type, `0`, `""`,
+`false`, `NULL_KEY`, until a test says otherwise. There is no physics, no
+appearance (color, texture, prim parameters), no land, no money.
+`test.strict()` turns these defaults into errors.
 
 ## When a script goes wrong
 

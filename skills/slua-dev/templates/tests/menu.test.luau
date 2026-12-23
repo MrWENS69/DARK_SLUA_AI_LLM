@@ -7,9 +7,9 @@ test.case("the choice of the toucher sets the color", function()
     local channel = dialog.args[4]
     test.ok(channel < 0, "a private, negative channel")
 
-    test.ok(menu:hear(channel, "Green", test.AVATAR), "the script listens to the toucher")
+    test.ok(test.click("Green", test.AVATAR), "the script listens to the toucher")
     test.equal(menu:calls("SetColor")[1].args, { vector(0, 1, 0), ALL_SIDES })
-    test.equal(#menu:calls("ListenRemove"), 1, "the listener is removed after the answer")
+    menu:expect_no_listener()
     test.ok(not menu:hear(channel, "Red", test.AVATAR), "and nothing is heard any more")
 end)
 
@@ -24,8 +24,7 @@ end)
 test.case("an unanswered menu closes after its timeout", function()
     local menu = test.load("../menu.luau")
     menu:touch(test.AVATAR)
-    local channel = menu:calls("Dialog")[1].args[4]
     test.advance(31)
-    test.equal(#menu:calls("ListenRemove"), 1)
-    test.ok(not menu:hear(channel, "Red", test.AVATAR))
+    menu:expect_no_listener()
+    test.ok(not test.click("Red", test.AVATAR), "a late click is heard by nobody")
 end)

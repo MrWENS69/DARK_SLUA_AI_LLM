@@ -49,20 +49,25 @@ What a test uses most:
 | --- | --- |
 | load a script and run its top-level code | `local s = test.load("name.luau")` |
 | a touch by the owner, by somebody else, by a group member | `s:touch()`, `s:touch(test.AVATAR)`, `s:touch({ key = test.AVATAR, group = true })` |
-| something said on a channel (heard only if the script listens) | `s:hear(channel, "text", test.AVATAR)` |
-| any other event | `s:post("changed", CHANGED_OWNER)` |
+| something said on a channel (heard only if the script listens) | `test.say(channel, "text", test.AVATAR)` |
+| the answer to a dialog, to a text box | `test.click("Open", test.AVATAR)`, `test.enter("Bob")` |
+| a collision, a payment, a rez, a change | `s:collide()`, `s:pay(10, test.AVATAR)`, `s:rez(1)`, `s:changed(CHANGED_INVENTORY)` |
+| any other event | `s:post("control", test.OWNER, CONTROL_FWD, CONTROL_FWD)` |
+| check what it did, and read what it did instead | `s:expect_said("open")`, `s:expect_dialog({ to = test.AVATAR })`, `s:expect_call("SetText", "on")`, `s:expect_no_listener()` |
 | let time pass, timers fire | `test.advance(seconds)` |
 | what the script called | `s:calls("SetText")[1].args` |
 | what it said, what it printed | `s:chat()[1].text`, `s.printed` |
 | the answer of an `ll` function | `test.stub("GetObjectDesc", "debug")` |
 | a notecard, an HTTP answer | `test.notecard("config", "a = 1")`, `test.respond(test.requests()[1], 200, body)` |
+| somebody else, another object | `test.avatar("Jane Doe", { pos = ... })`, `test.load("b.luau", { object = test.object({ name = "Lamp" }) })` |
+| no default answer, only what is played or given | `test.strict()` |
 | permissions, attachment | `s:grant()`, `s:attach()`, `s:detach()` |
 | a failure that is expected | `test.fails(function() ... end, "text")`, `s:expect_fault()` |
 
 Each template of `../templates/` has its tests in `../templates/tests/`:
 start from the one that looks like your script. A passing test says the
 logic is right; it does not replace the in-world plan of section 5: no
-physics, no inventory but notecards, no other object.
+physics, no appearance (color, texture, prim parameters), no land, no lag.
 
 ## 2. Make the type checker see everything
 
