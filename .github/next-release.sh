@@ -57,6 +57,11 @@ if git diff --quiet -I'^"commit":' -I'^"date":' "$latest" HEAD -- \
      definitions/secondlife.d.luau definitions/secondlife_newsolver.d.luau definitions/slua_doc.json engine/VERSION.txt; then
   no "v$version is released and the definitions and the engine are those of $latest: nothing to release"
 fi
+# What this repository takes from the same files of Linden Lab is a feature: it waits for the release
+# pull request that describes it, like any other.
+if git diff --quiet "$latest" HEAD -- definitions/VERSION.txt engine/VERSION.txt; then
+  no "the definitions were regenerated from the files $latest was built from: the next version brings them"
+fi
 next=$(echo "$latest" | awk -F. '{ printf "%s.%s.%d", $1, $2, $3 + 1 }')
 echo "release=true"
 echo "name=$next"

@@ -197,7 +197,9 @@ failure of one as a bug of the first order.
   `.expected` files.
 - When a sync of the definitions or of the engine reaches `main`,
   `release.yml` publishes the next patch version by itself
-  (`.github/next-release.sh`). That release is `main` as it is, so `main`
+  (`.github/next-release.sh`): when the commit named in one of the two
+  `VERSION.txt` moved, never for a reference regenerated from the same files,
+  which is a feature. That release is `main` as it is, so `main`
   stays releasable at every commit: a feature that is not finished does not
   land.
 

@@ -33,12 +33,7 @@ if [ "$1" = --sync ]; then
     fi
   }
   printf '## sluaint %s\n\n' "$version"
-  # Linden Lab did not always change something: a better generator writes another reference from the same files
-  if [ "$(before definitions)" = "$(field Commit definitions/VERSION.txt)" ] && [ "$(before engine)" = "$(field Commit engine/VERSION.txt)" ]; then
-    printf 'Automatic release: `sluaint` takes more from the same definitions of Linden Lab. It is built from:\n\n'
-  else
-    printf 'Automatic release: Linden Lab changed SLua, and `sluaint` follows. It is built from:\n\n'
-  fi
+  printf 'Automatic release: Linden Lab changed SLua, and `sluaint` follows. It is built from:\n\n'
   printf -- '- the definitions of [secondlife/lsl-definitions](https://github.com/secondlife/lsl-definitions) at `%s` (%s)%s;\n' \
     "$(field Commit definitions/VERSION.txt | cut -c1-12)" "$(field Date definitions/VERSION.txt)" \
     "$(moved definitions definitions/secondlife.d.luau definitions/secondlife_newsolver.d.luau definitions/slua_doc.json)"

@@ -178,21 +178,20 @@ class NextReleaseTest(unittest.TestCase):
         self.git("tag", "-a", "v1.2.1", "-m", "1.2.1")
         self.assertEqual(self.decide()[0], {"release": "false"})
 
-        # a better generator writes another reference from the same commit: Linden Lab changed nothing, and the notes say so
+        # a better generator writes another reference from the same commit: a feature, which waits for its release pull request
         reference = (self.repo / "definitions" / "slua_doc.json").read_text(encoding="utf-8")
         self.write("definitions/slua_doc.json", reference.replace('"ll.New":{}', '"ll.New":{"mono-sleep": 0.2}'))
         self.commit("definitions: regenerated")
-        self.assertEqual(self.decide()[0]["name"], "v1.2.2")
-        notes = subprocess.run([SH, ".github/release-notes.sh", "--sync", "1.2.2", "v1.2.1"], cwd=str(self.repo), stdout=subprocess.PIPE)
-        text = notes.stdout.decode("utf-8")
-        self.assertNotIn("Linden Lab changed", text)
-        self.assertIn("takes more from the same definitions", text)
-        self.assertIn("at `cccccccccccc` (2026-03-02) **(regenerated from the same commit)**;", text)
-        self.write("definitions/slua_doc.json", reference)
-        self.commit("definitions: as before")
+        decision, why = self.decide()
+        self.assertEqual(decision, {"release": "false"})
+        self.assertIn("regenerated from the files v1.2.1 was built from", why)
         self.write("engine/VERSION.txt", "Commit: %s\nDate: 2026-03-03\nLuau: 0.760\n" % ("d" * 40))
         self.commit("engine: move")
         self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.2.2", "kind": "sync", "previous": "v1.2.1"})
+        notes = subprocess.run([SH, ".github/release-notes.sh", "--sync", "1.2.2", "v1.2.1"], cwd=str(self.repo), stdout=subprocess.PIPE)
+        text = notes.stdout.decode("utf-8")
+        self.assertIn("at `cccccccccccc` (2026-03-02) **(regenerated from the same commit)**;", text)
+        self.assertIn("at `dddddddddddd` (2026-03-03), Luau 0.760 **(moved)**.", text)
 
         # a release pull request takes over from the automatic ones
         self.write("sluaint/_version.py", '__version__ = "1.3.0"\n')
