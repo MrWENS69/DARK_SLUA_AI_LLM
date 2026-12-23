@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required files
+        run: |
+          for f in LICENSE README.md SECURITY.md CONTRIBUTING.md; do
+            test -s "$f" || { echo "Missing $f"; exit 1; }
+          done
+          grep -q "Apache License" LICENSE
+      - name: Check for personal information leakage
+        run: |
+          if git grep -nIiE "chris""tophe|wen""ner|not""ion\.(so|site|com)" -- . ':!.github/workflows/ci.yml'; then
+            echo "Personal information found"; exit 1
+          fi

@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a bug, crash, or false positive / missed SLua diagnostic
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug or unexpected SLua diagnostic.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal SLua snippet or reproduction steps
+      description: Paste a small SLua script and the command used.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and OS
+      placeholder: "e.g. commit SHA on Windows 11 / macOS / Linux"
+    validations:
+      required: true

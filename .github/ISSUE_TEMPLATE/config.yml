@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature requests & ideas
+    url: https://github.com/MrWENS69/DARK_SLUA_AI_LLM/discussions
+    about: Propose a new feature or improvement in Discussions rather than Issues.
+  - name: Questions & general help
+    url: https://github.com/MrWENS69/DARK_SLUA_AI_LLM/discussions
+    about: Ask usage questions or discuss SLua workflows in Discussions.

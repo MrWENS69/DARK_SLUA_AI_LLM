@@ -1,0 +1,36 @@
+name: Dependabot auto-merge
+
+# Auto-merge for Dependabot pull requests:
+# - Only runs for pull requests opened by dependabot[bot] in this repository.
+#   External contributor PRs still require manual review.
+# - Uses `pull_request` (not `pull_request_target`) so non-Dependabot PRs skip
+#   cleanly, with minimal token permissions.
+# - Approves and enables squash auto-merge once required CI checks on main pass.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dependabot:
+    name: Approve and enable auto-merge for Dependabot updates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'MrWENS69/DARK_SLUA_AI_LLM'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Approve and enable squash auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr review --approve "$PR_URL"
+          gh pr merge --auto --squash "$PR_URL"
