@@ -1,0 +1,67 @@
+name: macOS
+
+# The macOS build and tests, apart from CI: GitHub's macOS runners are often
+# unavailable for hours, and a job that waits or is cancelled for lack of a
+# machine says nothing about the code. This run does: on every push to main,
+# once a week, and on demand for a branch. The release workflow builds and
+# tests both macOS binaries on its own before it publishes them.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "cmake/**"
+      - "CMakeLists.txt"
+      - "engine/**"
+      - "definitions/**"
+      - "tests/**"
+      - "tools/**"
+      - "sluaint/**"
+      - "skills/**"
+      - ".github/workflows/macos.yml"
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true          # only the latest commit of a branch matters here
+
+jobs:
+  build:
+    name: Build and test (macOS ${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple Silicon
+            runner: macos-latest
+          - name: Intel
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/VERSION.txt', 'CMakeLists.txt', 'cmake/**') }}
+          restore-keys: |
+            build-${{ runner.os }}-${{ runner.arch }}-
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DSLUAINT_VERSION=ci-${GITHUB_SHA::7}"
+      - name: Build
+        run: cmake --build build --config Release --target sluaint --parallel 4
+      - name: Tests (corpus, command line, Python tools)
+        env:
+          SLUAINT: build/sluaint
+          SLUAINT_REQUIRED: "1"
+        run: |
+          "$SLUAINT" -V
+          python3 -m unittest discover -v -s tests -p 'test_*.py'

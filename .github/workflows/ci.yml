@@ -60,6 +60,8 @@ jobs:
           python --version
           python -m unittest discover -v -s tests -p 'test_*.py'
 
+  # macOS is built and tested by macos.yml: its runners are often missing for hours, and a job that
+  # never starts must not make this run say that something failed.
   build:
     name: Build and test (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
@@ -73,11 +75,6 @@ jobs:
             binary: build/sluaint
             python: python3
             artifact: sluaint-linux64
-          - name: macOS
-            runner: macos-latest
-            binary: build/sluaint
-            python: python3
-            artifact: sluaint-macos-arm64
           - name: Windows
             runner: windows-latest
             binary: build/Release/sluaint.exe

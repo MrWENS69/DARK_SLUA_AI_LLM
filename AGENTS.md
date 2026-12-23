@@ -29,7 +29,7 @@ private project.
 | `tests/corpus/` | Third-party scripts, byte for byte, with `.expected` reports. Generated, never hand-edited. |
 | `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop, the verified facts, the code table, templates. |
-| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux, macOS and Windows), `update-definitions.yml` (daily sync, opens a pull request), `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), `update-definitions.yml` (daily sync, opens a pull request), `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
 
 ## Build and test
 
