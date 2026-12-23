@@ -259,7 +259,9 @@ new="$STORE/new.$$"
 case "$1 $2" in
   "release create")
     mkdir -p "$new/files" && cp "$8" "$new/notes" && echo "${10}" > "$new/latest" || exit 1
-    mv -T "$new" "$STORE/release" 2>/dev/null || { echo "HTTP 422 already_exists" >&2; exit 1; } ;;
+    # a rename onto a release that is there fails, in one step; mv only does so with an option of GNU
+    "$PYTHON" -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' "$new" "$STORE/release" 2>/dev/null \
+      || { echo "HTTP 422 already_exists" >&2; exit 1; } ;;
   "release upload")
     if [ ! -d "$STORE/release" ]; then echo "release not found" >&2; exit 1; fi
     name=$(basename "$4"); cp "$4" "$new"
@@ -284,7 +286,7 @@ esac
         gh.write_bytes(self.GH.encode("utf-8"))
         gh.chmod(0o755)
         self.env = dict(os.environ, PATH=tmp.name + os.pathsep + os.environ["PATH"], STORE=tmp.name, GH_TOKEN="t", GH_REPO="o/n",
-                        KIND="version", PREVIOUS="v1.2.2", SETTLE="0")
+                        KIND="version", PREVIOUS="v1.2.2", SETTLE="0", PYTHON=sys.executable)
 
     def start(self, platform, **env):
         dist = self.store / ("dist-" + platform)
