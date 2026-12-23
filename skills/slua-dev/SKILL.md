@@ -127,8 +127,8 @@ not hand over a script you have not linted.
   JSON, wrap it in `pcall` for anything that comes from HTTP, chat or a
   notecard. Check who is speaking in a `listen` handler.
 - **`ll = llcompat` is for ported scripts only.** It gives the LSL behaviour
-  back (indexes from 0, -1 for "not found", integers for booleans) and
-  deprecates every call. Do not use it in a new script.
+  back (indexes from 0, -1 for "not found", integers for booleans), and every
+  function of `llcompat` is deprecated. Do not use it in a new script.
 
 ## Porting an LSL script
 

@@ -33,7 +33,7 @@ syntax: several LSL habits compile, or almost, and then fail in-world.
 `W4004` looks at a test made directly on the result of a call or of an
 operator. A variable is left alone: it may hold `nil` on purpose.
 
-Two more things have no LSL equivalent and are easy to get wrong:
+Some more things have no LSL equivalent and are easy to get wrong:
 
 - **A dictionary of options is read option by option.** A misspelt key in the
   options of `ll.HTTPRequest` is ignored without an error (`W4002`).
@@ -41,6 +41,15 @@ Two more things have no LSL equivalent and are easy to get wrong:
   line that defines it is `nil` there (`E1105`).
 - **An event handler is written with a dot**, `function LLEvents.touch_start(events)`:
   with a colon it is refused (`E1107`).
+- **Handlers and timers add up.** `LLEvents:on` and `LLTimers:every` never
+  replace the one before, as `llSetTimerEvent` did: called inside a handler,
+  they leave one more at each event (`W4010`).
+- **The library cannot be changed.** `ll.Say = ...` and `_G.count = 1` always
+  raise an error: put your functions in a table of your own (`E1108`).
+
+And one trap is the same as in LSL: a link message sent to `LINK_THIS` or
+`LINK_SET` comes back to the script that sent it, and a handler that answers
+every message never ends (`W4011`).
 
 ## The same script, both ways
 
@@ -78,8 +87,9 @@ spelling. `sluaint --doc llSomething` finds a function by its LSL name and
 says what replaced it when SLua removed it.
 
 While porting, `ll = llcompat` at the top of a script gives the LSL behaviour
-back (indexes from 0, -1 for "not found"). It deprecates every call: it is a
-step of a port, not something to keep or to use in a new script.
+back (indexes from 0, -1 for "not found"). Every function of `llcompat` is
+deprecated: it is a step of a port, not something to keep or to use in a new
+script.
 
 The complete list of what was verified, each line with its source, is in
 [`slua-for-ai.md`](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/blob/main/skills/slua-dev/references/slua-for-ai.md).

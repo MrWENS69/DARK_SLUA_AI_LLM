@@ -38,6 +38,9 @@ Every code is explained in [Diagnostic codes](Diagnostic-codes).
 | 1 | at least one error, or a warning with `--strict` |
 | 2 | the check could not be done: unknown option, a path that does not exist, no script found |
 
+With `--doc`, 1 means that a name matched nothing. With `--test`, 1 means that
+a test failed, and 2 that nothing could be run.
+
 ## Options
 
 | Option | Effect |
@@ -60,6 +63,7 @@ Every code is explained in [Diagnostic codes](Diagnostic-codes).
 | `--test PATH...` | run test files (`NAME.test.luau`) in the SLua machine: see [Testing scripts](Testing-scripts) |
 | `--run SCRIPT` | start one script in the SLua machine, every `ll` function simulated, and say what it did |
 | `-V`, `--version` | the version, with the sources it was built from |
+| `-h`, `--help` | the options and the exit status |
 
 ## Type checking: put `--!strict` on the first line
 
@@ -99,6 +103,8 @@ ll.GetSubString(src: string, start_index: number, end_index: number): string
 | `sluaint --doc ll.Say` | a function, as SLua spells it |
 | `sluaint --doc llSetTimerEvent` | the LSL name works too, and says what replaced a removed function |
 | `sluaint --doc listen` | an event and the parameters of its handler |
+| `sluaint --doc PRIM_COLOR` | a constant; for a flag, what must follow it in a list: `face: number, color: vector, alpha: number (0 to 1)` |
+| `sluaint --doc HttpRequestParams` | a type, with its fields |
 | `sluaint --doc PRIM_` | every name that starts with a prefix, sixty at most |
 | `sluaint --doc lljson.` | a library |
 

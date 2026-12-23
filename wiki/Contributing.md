@@ -10,9 +10,13 @@ The most useful report is a small one:
 4. when you can, what Second Life does with the script (does it save, what
    error does it raise).
 
-[Open an issue](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/issues). Never
-put personal data, a private script or anything from a private project in an
-issue: the repository is public.
+[Open an issue](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/issues). A
+question or an idea goes to the
+[discussions](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/discussions), a
+security problem in
+[private](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/security/advisories/new).
+Never put personal data, a private script or anything from a private project
+in an issue: the repository is public.
 
 ## How a rule is accepted
 

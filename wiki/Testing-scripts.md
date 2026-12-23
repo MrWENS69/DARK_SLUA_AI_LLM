@@ -62,8 +62,9 @@ door.test.luau: a stranger is told no: FAILED: door.test.luau:12: expected "No."
 ```
 
 Exit status: 0 every test passed, 1 at least one failed, 2 nothing could be
-run. `--json` gives the results as data, `-q` only the failures and the
-summary. What a test prints is shown under its file.
+run. `-q` shows only the failures and the summary. What a test prints is shown
+under its file. `--json` gives the results as data:
+`{"files": [{"path", "tests": [{"name", "passed", "message"}], "output", "error"}], "total": {"tests", "failures"}, "ok"}`.
 
 The nine templates of the skill come with their tests, in
 [`skills/slua-dev/templates/tests`](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/tree/main/skills/slua-dev/templates/tests):
