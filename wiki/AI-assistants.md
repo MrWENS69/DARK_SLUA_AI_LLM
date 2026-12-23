@@ -17,7 +17,7 @@ holds everything an assistant needs:
 | `references/patterns.md` | the shapes that work in-world: a dialog menu, timers, a notecard reader, HTTP both ways, link messages, permissions, stored state. Every block passes `sluaint --strict` |
 | `references/testing.md` | what a clean report means and does not mean, the test plan to hand to the human, the runtime errors and what they say |
 | `references/error-codes.md` | every diagnostic code, what it means, what to do |
-| `templates/` | complete scripts that pass `sluaint --strict`: a door, a dialog menu, a notecard reader, an HTTP client, an HTTP server, linkset storage |
+| `templates/` | nine complete scripts that pass `sluaint --strict`: a door, a dialog menu, a notecard reader, an HTTP client, an HTTP server, linkset storage, a HUD attachment, and two scripts that talk through link messages |
 
 **Claude Code**: copy `skills/slua-dev/` into `.claude/skills/` of your
 project, or into `~/.claude/skills/` for every project. The skill is used by

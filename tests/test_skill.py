@@ -27,7 +27,9 @@ class FilesTest(unittest.TestCase):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         for name in set(re.findall(r"`((?:references|templates)/[\w./-]*)`", text)):
             self.assertTrue((SKILL / name).exists(), name)
-        self.assertGreaterEqual(len(list((SKILL / "templates").glob("*.luau"))), 6)
+        templates = sorted(path.stem for path in (SKILL / "templates").glob("*.luau"))
+        self.assertEqual(templates, ["door", "http_client", "http_server", "hud_attachment", "link_core", "link_menu", "linkset_storage",
+                                     "menu", "notecard_config"])
 
     def test_codes_named_in_the_skill_exist(self):
         codes = set(re.findall(r"^\| `([EW]\d{4})` \|", (SKILL / "references" / "error-codes.md").read_text(encoding="utf-8"), re.M))

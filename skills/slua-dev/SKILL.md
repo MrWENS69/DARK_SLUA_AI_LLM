@@ -131,4 +131,7 @@ the LSL original.
   do. Generated from the checker.
 - `templates/`: complete scripts that pass `sluaint --strict`: a door with
   access control and auto-close, a per-avatar dialog menu, a notecard reader,
-  an HTTP client and an HTTP server, storage in the linkset data.
+  an HTTP client and an HTTP server, storage in the linkset data, a HUD that
+  asks its wearer for permissions and takes the mouselook click, and two
+  scripts that talk to each other through link messages (`link_core.luau`
+  owns the state, `link_menu.luau` shows the dialog).
