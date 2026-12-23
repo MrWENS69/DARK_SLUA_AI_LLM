@@ -22,7 +22,8 @@ What a simulator supplies around the machine is **played** by a library of
 the world or by a default of the right type (`0`, `""`, `false`, `NULL_KEY`,
 a zero vector, an empty list), and a test replaces any answer.
 
-Time is virtual: `test.advance(3600)` takes a fraction of a second.
+Time is virtual: `test.advance(3600)` takes no hour, and a year of hourly
+timers a fraction of a second.
 
 A passing test says the logic of the script is right. It does not replace a
 try in-world: permissions dialogs, physics, what other objects answer, lag.
@@ -108,7 +109,7 @@ A test file is a Luau script. It has what a script has (`lljson`, `vector`,
 | `script:detach()` | taken off |
 | `script:request(method, body)` | a request to the URL the script asked for; returns the key the script answers to |
 | `script:post(event, ...)` | any event, with the arguments of its handler: `script:post("changed", CHANGED_OWNER)`. The name and the arguments are checked |
-| `test.advance(seconds)` | lets time pass: the timers that come due fire in order |
+| `test.advance(seconds)` | lets time pass: the clock goes from one timer to the next, each fires at the time it was set for |
 | `test.time()` | the virtual clock |
 | `test.respond(request, status, body, metadata)` | the answer to an HTTP request the script made |
 
@@ -137,8 +138,8 @@ the world answers with.
 
 | Area | What happens |
 | --- | --- |
-| Chat | everything said is recorded; `ll.Listen`, `ll.ListenRemove` and `ll.ListenControl` are real filters for `script:hear` |
-| Timers | `LLTimers` on the virtual clock; `llcompat.SetTimerEvent` for ported scripts; `ll.Sleep` moves the clock; `ll.GetTime` counts from the start of the script |
+| Chat | everything said is recorded; `ll.Listen`, `ll.ListenRemove` and `ll.ListenControl` are real filters for `script:hear`. What a script says is not carried to the other scripts of the test: say it to them with `script:hear` |
+| Timers | `LLTimers` on the virtual clock, each timer at the time it was set for; `llcompat.SetTimerEvent` for ported scripts; `ll.Sleep` moves the clock; `ll.GetTime` counts from the start of the script |
 | Scripts of one object | `ll.MessageLinked` delivers `link_message` to the scripts loaded in the test, by link number |
 | Notecards | `ll.GetNotecardLine`, `ll.GetNumberOfNotecardLines` and `ll.GetNotecardLineSync` read what `test.notecard` put there, through `dataserver` |
 | HTTP | `ll.HTTPRequest` is recorded and answered with `test.respond`; `ll.RequestURL` grants a URL through `http_request` |

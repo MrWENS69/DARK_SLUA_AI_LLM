@@ -15,7 +15,6 @@ test.OWNER = uuid("11111111-1111-4111-8111-111111111111")
 test.AVATAR = uuid("22222222-2222-4222-8222-222222222222") -- somebody who is not the owner
 test.OBJECT = uuid("33333333-3333-4333-8333-333333333333")
 
-local TICK = 0.05 -- seconds of virtual time between two looks at the timers
 local PATIENCE = 5 -- seconds of real time a script is given to finish what it is doing
 local LIMIT = 60 -- seconds of real time a test case is given
 
@@ -191,7 +190,7 @@ function test.load(path, options)
     local script = setmetatable({
         handle = handle, name = name, path = path, link = options.link or 1,
         printed = {}, said = {}, resets = 0, stubs = {}, started = host.clock(),
-        permissions = 0, permissionsKey = NULL_KEY, attached = 0, timer = nil, ported = false,
+        permissions = 0, permissionsKey = NULL_KEY, attached = 0, timer = nil,
         expectsFault = options.expect_fault == true,
     }, Script)
     table.insert(scripts, script)
@@ -207,7 +206,7 @@ function Script:_forget()
         end
     end
     self.timer = nil
-    self.ported = false
+    host.forget(self.handle)
     self.permissions = 0
     self.started = host.clock()
 end
@@ -462,9 +461,8 @@ local WORLD = {
         end
     end,
 
-    -- the timer of ported scripts (llcompat.SetTimerEvent): LLTimers keeps its own
+    -- the timer of ported scripts (llcompat.SetTimerEvent): LLTimers asks for its own, see nextTimer
     SetTimerEvent = function(script, interval)
-        script.ported = true
         script.timer = if interval > 0 then { interval = interval, due = host.clock() + interval } else nil
     end,
 
@@ -684,28 +682,52 @@ function test.limit(seconds)
     host.limit(LIMIT)
 end
 
--- Lets time pass. Timers that come due fire in order, as they would in-world; a script that
--- waits with ll.Sleep is not woken early.
+-- When a script next needs a timer event: for its LLTimers (the machine says when), or for
+-- the timer of a ported script.
+local function nextTimer(script)
+    local at = host.wake(script.handle)
+    if script.timer and (at == nil or script.timer.due < at) then
+        at = script.timer.due
+    end
+    return at
+end
+
+-- Lets time pass. The clock goes from one timer to the next: each fires at the time it was
+-- set for, in order, as it would in-world, and a year takes no longer than its timers. A
+-- script that waits with ll.Sleep is not woken early.
 function test.advance(seconds)
     local finish = host.clock() + seconds
-    while host.clock() < finish - 1e-9 do
-        host.advance(math.min(TICK, finish - host.clock()))
-        local now = host.clock()
+    while true do
+        local due = math.huge
+        for _, script in scripts do
+            local at = if script.dead or script.fault then nil else nextTimer(script)
+            if at and at < due then
+                due = at
+            end
+        end
+        if due > finish then
+            break
+        end
+        local now = host.at(due)
         for _, script in scripts do
             if not script.dead and not script.fault then
-                if script.ported then
-                    -- the one timer of a ported script: its event comes when it is due, no sooner
-                    if script.timer and script.timer.due <= now + 1e-9 then
-                        script.timer.due += script.timer.interval
-                        script.handle:post("timer")
-                    end
-                else
-                    script.handle:post("timer") -- LLTimers looks at the clock and fires what is due
+                local wake = host.wake(script.handle)
+                local fire = wake ~= nil and wake <= now
+                if fire then
+                    host.forget(script.handle) -- LLTimers asks again once it has run
+                end
+                if script.timer and script.timer.due <= now then
+                    script.timer.due = math.max(script.timer.due + script.timer.interval, now)
+                    fire = true
+                end
+                if fire then
+                    script.handle:post("timer")
                 end
             end
         end
         settle()
     end
+    host.at(finish)
 end
 
 function test.equal(actual, expected, what)
@@ -734,6 +756,7 @@ end
 
 local function clear()
     for _, script in scripts do
+        host.forget(script.handle)
         pcall(script.handle.remove, script.handle)
     end
     scripts, byHandle = {}, {}

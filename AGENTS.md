@@ -141,9 +141,11 @@ never re-implemented; what a simulator would answer is in
   answer a boolean, never 0 or 1: 0 is true in Lua.
 - A function of `test` or of a script is documented in
   `wiki/Testing-scripts.md` in the same change: a test compares the two.
-- The harness reads the real clock; the runner gives a virtual one and posts
-  the timer events itself. `engine/FACTS.json` records what the runner relies
-  on in the harness: an engine update that changes it fails there first.
+- The harness reads the real clock; the runner gives a virtual one, takes
+  the request `LLTimers` makes for its timer event (`timerRequested` in
+  `src/runner.cpp`) and the library posts that event when the virtual clock
+  gets there. `engine/FACTS.json` records what the runner relies on in the
+  harness: an engine update that changes it fails there first.
 - A template of the skill is delivered with its test file in
   `skills/slua-dev/templates/tests/`.
 
