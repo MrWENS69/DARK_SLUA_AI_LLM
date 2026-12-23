@@ -1,3 +1,29 @@
+0.4.2: 2026-12-23
+	- new warning W4008: a list of flags and values that does not follow Linden
+	  Lab's definitions. A value is missing ({ PRIM_COLOR, 0, color } lacks its
+	  alpha) or has another type, or the flag belongs to another function. It reads
+	  the lists of every function the definitions describe: PRIM_*, particles,
+	  camera, ll.GetObjectDetails and others
+	- new warning W4009: a loop over the faces of a prim that starts at 1. Faces
+	  count from 0, in SLua too
+	- new warning W4010: a handler or a timer added every time an event comes, that
+	  nothing can remove
+	- new warning W4011: a link_message handler that sends a link message to itself,
+	  without end
+	- sluaint --doc PRIM_COLOR says what follows a flag in a list, with its limits
+	- test.prim(2) fails when the object has no second prim, instead of making one: a
+	  test could pass without having checked anything
+	- only a change at Linden Lab makes a release by itself. 0.4.1 came out that way
+	  by mistake: what it brought is told below
+	- sluaint --test plays what a prim looks like (0.4.1): color, texture, glow, hover
+	  text, place and every PRIM_* parameter, prim by prim and face by face. What
+	  ll.SetColor, ll.SetLinkPrimitiveParamsFast or llprim.ParamSetter wrote is what
+	  the others read, with the limits of Linden Lab and the 8 bits of a color. A test
+	  reads and writes it with test.prim(link), prim:get and prim:set. A list that is
+	  not right stops the script and names the rule; a parameter nobody can know fails
+	  with its name
+	- llcompat answers 1 and 0 for the booleans of a list, as in-world (0.4.1)
+
 0.4.0: 2026-12-23
 	- new error E1108: a field of a library table is assigned. ll, string, math, _G and the others are read-only in SLua, so ll.Say = ..., function string.trim() or _G.count = 1 always raise an error; replacing an existing function passed without a word before. The message says what to write instead
 	- scripts split in several files: --run and --test follow require, with the modules written into the script the way Linden Lab's VS Code extension does before upload. A module is loaded once and shared, and has globals of its own; an error names the module and its line
