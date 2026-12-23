@@ -15,20 +15,36 @@ if [ "$1" = --sync ]; then
     echo "usage: sh .github/release-notes.sh --sync VERSION [PREVIOUS_TAG]" >&2
     exit 2
   fi
-  moved() {     # " (moved)" when the files changed since the previous tag, when that can be told
+  before() {    # the commit the VERSION.txt of a folder named at the previous tag, empty when that cannot be told
+    if [ -n "$previous" ]; then
+      git show "$previous:$1/VERSION.txt" 2>/dev/null | sed -n 's/^Commit: *//p' | head -n 1
+    fi
+  }
+  moved() {     # FOLDER FILE...: what happened to the files since the previous tag, when that can be told
+    folder="$1"
+    shift
     if [ -n "$previous" ] && git rev-parse -q --verify "refs/tags/$previous" >/dev/null 2>&1 &&
        ! git diff --quiet -I'^"commit":' -I'^"date":' "$previous" HEAD -- "$@" 2>/dev/null; then
-      printf ' **(moved)**'
+      if [ "$(before "$folder")" = "$(field Commit "$folder/VERSION.txt")" ]; then
+        printf ' **(regenerated from the same commit)**'
+      else
+        printf ' **(moved)**'
+      fi
     fi
   }
   printf '## sluaint %s\n\n' "$version"
-  printf 'Automatic release: Linden Lab changed SLua, and `sluaint` follows. It is built from:\n\n'
+  # Linden Lab did not always change something: a better generator writes another reference from the same files
+  if [ "$(before definitions)" = "$(field Commit definitions/VERSION.txt)" ] && [ "$(before engine)" = "$(field Commit engine/VERSION.txt)" ]; then
+    printf 'Automatic release: `sluaint` takes more from the same definitions of Linden Lab. It is built from:\n\n'
+  else
+    printf 'Automatic release: Linden Lab changed SLua, and `sluaint` follows. It is built from:\n\n'
+  fi
   printf -- '- the definitions of [secondlife/lsl-definitions](https://github.com/secondlife/lsl-definitions) at `%s` (%s)%s;\n' \
     "$(field Commit definitions/VERSION.txt | cut -c1-12)" "$(field Date definitions/VERSION.txt)" \
-    "$(moved definitions/secondlife.d.luau definitions/secondlife_newsolver.d.luau definitions/slua_doc.json)"
+    "$(moved definitions definitions/secondlife.d.luau definitions/secondlife_newsolver.d.luau definitions/slua_doc.json)"
   printf -- '- the SLua sources of [secondlife/slua](https://github.com/secondlife/slua) at `%s` (%s), Luau %s%s.\n\n' \
     "$(field Commit engine/VERSION.txt | cut -c1-12)" "$(field Date engine/VERSION.txt)" "$(field Luau engine/VERSION.txt)" \
-    "$(moved engine/VERSION.txt)"
+    "$(moved engine engine/VERSION.txt)"
   if [ -n "$previous" ]; then
     printf 'It carries everything merged since %s: the list is below.\n\n' "$previous"
   fi

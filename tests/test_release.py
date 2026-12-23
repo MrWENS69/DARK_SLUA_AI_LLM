@@ -168,7 +168,7 @@ class NextReleaseTest(unittest.TestCase):
         self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.2.1", "kind": "sync", "previous": "v1.2.0"})
         notes = subprocess.run([SH, ".github/release-notes.sh", "--sync", "1.2.1", "v1.2.0"], cwd=str(self.repo), stdout=subprocess.PIPE)
         text = notes.stdout.decode("utf-8")
-        self.assertTrue(text.startswith("## sluaint 1.2.1\n\nAutomatic release"), text)
+        self.assertTrue(text.startswith("## sluaint 1.2.1\n\nAutomatic release: Linden Lab changed SLua"), text)
         self.assertIn("at `cccccccccccc` (2026-03-02) **(moved)**;", text)
         self.assertIn("at `bbbbbbbbbbbb` (2026-01-02), Luau 0.700.", text)
         self.assertIn("everything merged since v1.2.0", text)
@@ -176,6 +176,19 @@ class NextReleaseTest(unittest.TestCase):
 
         self.git("tag", "-a", "v1.2.1", "-m", "1.2.1")
         self.assertEqual(self.decide()[0], {"release": "false"})
+
+        # a better generator writes another reference from the same commit: Linden Lab changed nothing, and the notes say so
+        reference = (self.repo / "definitions" / "slua_doc.json").read_text(encoding="utf-8")
+        self.write("definitions/slua_doc.json", reference.replace('"ll.New":{}', '"ll.New":{"mono-sleep": 0.2}'))
+        self.commit("definitions: regenerated")
+        self.assertEqual(self.decide()[0]["name"], "v1.2.2")
+        notes = subprocess.run([SH, ".github/release-notes.sh", "--sync", "1.2.2", "v1.2.1"], cwd=str(self.repo), stdout=subprocess.PIPE)
+        text = notes.stdout.decode("utf-8")
+        self.assertNotIn("Linden Lab changed", text)
+        self.assertIn("takes more from the same definitions", text)
+        self.assertIn("at `cccccccccccc` (2026-03-02) **(regenerated from the same commit)**;", text)
+        self.write("definitions/slua_doc.json", reference)
+        self.commit("definitions: as before")
         self.write("engine/VERSION.txt", "Commit: %s\nDate: 2026-03-03\nLuau: 0.760\n" % ("d" * 40))
         self.commit("engine: move")
         self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.2.2", "kind": "sync", "previous": "v1.2.1"})
