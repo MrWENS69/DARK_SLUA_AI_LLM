@@ -71,5 +71,108 @@ class ScriptsTest(unittest.TestCase):
             self.assertEqual(incomplete.returncode, 3)
 
 
+@unittest.skipUnless(SH and shutil.which("git"), "no sh or no git on this machine")
+class NextReleaseTest(unittest.TestCase):
+    """.github/next-release.sh in a repository of its own: which commit of main gets which tag."""
+
+    DATA = ("definitions/secondlife.d.luau", "definitions/secondlife_newsolver.d.luau", "definitions/slua_doc.json",
+            "definitions/VERSION.txt", "engine/VERSION.txt")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = pathlib.Path(self.tmp.name)
+        self.git("init", "--quiet", "--initial-branch", "main")
+        for name in (".github/next-release.sh", ".github/release-notes.sh"):
+            self.write(name, (ROOT / name).read_bytes().decode("utf-8"))
+        for name in self.DATA:
+            self.write(name, "first\n")
+        self.write("definitions/slua_doc.json", '{\n"format": 1,\n"commit": "aaaa",\n"date": "2026-01-01",\n"functions": {}\n}\n')
+        self.write("definitions/VERSION.txt", "Commit: %s\nDate: 2026-01-01\n" % ("a" * 40))
+        self.write("engine/VERSION.txt", "Commit: %s\nDate: 2026-01-02\nLuau: 0.700\n" % ("b" * 40))
+        self.write("sluaint/_version.py", '__version__ = "1.2.0"\n')
+        self.write("ChangeLog", "1.1.0: 2026-01-01\n\t- older\n")
+        self.commit("start")
+
+    def git(self, *args):
+        done = subprocess.run(
+            ("git", "-c", "user.name=test", "-c", "user.email=test@example.org", "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false",
+             "-c", "tag.gpgsign=false") + args,
+            cwd=str(self.repo), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+        return done.stdout.decode()
+
+    def write(self, name, text):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "--quiet", "-m", message)
+
+    def decide(self):
+        done = subprocess.run([SH, ".github/next-release.sh"], cwd=str(self.repo), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+        lines = done.stdout.decode().split()
+        return dict(line.split("=", 1) for line in lines), done.stderr.decode()
+
+    def test_a_version_waits_for_its_changelog_entry_then_is_tagged(self):
+        decision, why = self.decide()
+        self.assertEqual(decision, {"release": "false"})
+        self.assertIn("ChangeLog has no entry for 1.2.0", why)
+        self.write("ChangeLog", "1.2.0: 2026-02-01\n\t- new\n\n1.1.0: 2026-01-01\n\t- older\n")
+        self.commit("release 1.2.0")
+        self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.2.0", "kind": "version", "previous": ""})
+
+    def test_a_sync_is_the_next_patch_version(self):
+        self.write("ChangeLog", "1.2.0: 2026-02-01\n\t- new\n")
+        self.commit("release 1.2.0")
+        self.git("tag", "-a", "v1.2.0", "-m", "1.2.0")
+        self.assertEqual(self.decide()[0], {"release": "false"})
+
+        self.write("src/main.cpp", "// code alone is released by a release pull request\n")
+        self.commit("a feature")
+        decision, why = self.decide()
+        self.assertEqual(decision, {"release": "false"})
+        self.assertIn("the definitions and the engine are those of v1.2.0", why)
+
+        # the commit and the date of the reference alone are no change
+        self.write("definitions/slua_doc.json", '{\n"format": 1,\n"commit": "bbbb",\n"date": "2026-03-01",\n"functions": {}\n}\n')
+        self.commit("same definitions, newer commit")
+        self.assertEqual(self.decide()[0], {"release": "false"})
+
+        self.write("definitions/slua_doc.json", '{\n"format": 1,\n"commit": "cccc",\n"date": "2026-03-02",\n"functions": {"ll.New":{}}\n}\n')
+        self.write("definitions/VERSION.txt", "Commit: %s\nDate: 2026-03-02\n" % ("c" * 40))
+        self.commit("definitions: sync")
+        self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.2.1", "kind": "sync", "previous": "v1.2.0"})
+        notes = subprocess.run([SH, ".github/release-notes.sh", "--sync", "1.2.1", "v1.2.0"], cwd=str(self.repo), stdout=subprocess.PIPE)
+        text = notes.stdout.decode("utf-8")
+        self.assertTrue(text.startswith("## sluaint 1.2.1\n\nAutomatic release"), text)
+        self.assertIn("at `cccccccccccc` (2026-03-02) **(moved)**;", text)
+        self.assertIn("at `bbbbbbbbbbbb` (2026-01-02), Luau 0.700.", text)
+        self.assertIn("everything merged since v1.2.0", text)
+        self.assertIn("\n### Downloads\n", text)
+
+        self.git("tag", "-a", "v1.2.1", "-m", "1.2.1")
+        self.assertEqual(self.decide()[0], {"release": "false"})
+        self.write("engine/VERSION.txt", "Commit: %s\nDate: 2026-03-03\nLuau: 0.760\n" % ("d" * 40))
+        self.commit("engine: move")
+        self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.2.2", "kind": "sync", "previous": "v1.2.1"})
+
+        # a release pull request takes over from the automatic ones
+        self.write("sluaint/_version.py", '__version__ = "1.3.0"\n')
+        self.write("ChangeLog", "1.3.0: 2026-04-01\n\t- newer\n\n1.2.0: 2026-02-01\n\t- new\n")
+        self.commit("release 1.3.0")
+        self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.3.0", "kind": "version", "previous": "v1.2.1"})
+
+    def test_the_workflow_runs_for_what_the_script_looks_at(self):
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        for path in ("sluaint/_version.py", "ChangeLog", "definitions/**", "engine/VERSION.txt"):
+            self.assertIn("      - %s\n" % path, workflow)
+        self.assertIn("sh .github/next-release.sh", workflow)
+        self.assertIn('release-notes.sh --sync "${TAG#v}" "$PREVIOUS"', workflow)
+
+
 if __name__ == "__main__":
     unittest.main()

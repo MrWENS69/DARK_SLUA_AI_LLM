@@ -11,8 +11,10 @@ name: Update engine
 #   (engine/FACTS.json) no longer holds. The pull request is opened all the
 #   same: it is where the fix goes.
 #
-# A new pull request closes the older engine pull requests it supersedes.
-# Nothing reaches the default branch without review.
+# A new pull request closes the older engine pull requests it supersedes. An
+# update that changes nothing is labelled automerge (see sync-automerge.yml);
+# the others wait for a review. Once an update is on the default branch,
+# release.yml publishes it as the next patch version.
 
 on:
   schedule:
@@ -63,51 +65,20 @@ jobs:
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/VERSION.txt', 'CMakeLists.txt', 'cmake/**') }}
           restore-keys: |
             build-${{ runner.os }}-${{ runner.arch }}-
-      - name: Build with the new sources
-        id: build
+      - name: Build and test with the new sources
+        id: check
         if: steps.pin.outputs.moved == 'true'
-        continue-on-error: true
-        run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSLUAINT_VERSION=engine-check 2>&1 | tail -20
-          cmake --build build --target sluaint --parallel 4 2>&1 | tail -60
-      - name: Tests, as they are
-        id: tests
-        if: steps.build.outcome == 'success'
-        continue-on-error: true
-        env:
-          SLUAINT: build/sluaint
-          SLUAINT_REQUIRED: "1"
-        run: python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | tee tests.txt | tail -60
-      - name: Tests again, with the reports of the third-party corpus refreshed
-        id: refreshed
-        if: steps.build.outcome == 'success' && steps.tests.outcome == 'failure'
-        continue-on-error: true
-        env:
-          SLUAINT: build/sluaint
-          SLUAINT_REQUIRED: "1"
-        run: |
-          python3 tools/import_examples.py --refresh-expected
-          python3 tools/gen_error_codes.py
-          python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | tee tests-refreshed.txt | tail -60
+        run: sh .github/sync-check.sh engine-check
       - name: Verdict
         id: verdict
         if: steps.pin.outputs.moved == 'true'
         env:
-          BUILD: ${{ steps.build.outcome }}
-          TESTS: ${{ steps.tests.outcome }}
-          REFRESHED: ${{ steps.refreshed.outcome }}
+          STATE: ${{ steps.check.outputs.state }}
           FACTS: ${{ steps.pin.outputs.facts }}
         run: |
-          if [ "$BUILD" != success ]; then state=broken
-          elif [ "$TESTS" = success ] && [ "$FACTS" = 0 ]; then state=unchanged
-          elif [ "$REFRESHED" = success ] && [ "$FACTS" = 0 ]; then state=reports
-          else state=broken
-          fi
-          echo "state=$state" >> "$GITHUB_OUTPUT"
-          echo "build=$BUILD tests=$TESTS refreshed=$REFRESHED facts_changed=$FACTS -> $state"
-          git diff --stat -- tests/corpus skills > corpus-diff.txt || true
-          git diff -- tests/corpus | head -n 300 >> corpus-diff.txt || true
-          touch tests.txt tests-refreshed.txt
+          # a fact a rule relies on that no longer holds needs a person, whatever the tests say
+          if [ "$FACTS" != 0 ]; then STATE=broken; fi
+          echo "state=$STATE" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.pin.outputs.moved == 'true'
         with:
@@ -117,9 +88,8 @@ jobs:
             tests/corpus/**/*.expected
             skills/slua-dev/references/error-codes.md
             summary.txt
-            corpus-diff.txt
-            tests.txt
-            tests-refreshed.txt
+            sync-diff.txt
+            sync-tests.txt
 
   pull-request:
     needs: refresh
@@ -138,6 +108,7 @@ jobs:
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          AUTHOR_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
           COMMIT: ${{ needs.refresh.outputs.commit }}
           LUAU: ${{ needs.refresh.outputs.luau }}
           STATE: ${{ needs.refresh.outputs.state }}
@@ -160,28 +131,30 @@ jobs:
             echo '```'
             clean 6000 < summary.txt
             echo '```'
-            if [ -s corpus-diff.txt ]; then
+            if [ -s sync-diff.txt ]; then
               echo
               echo "What changed in the reports and in the generated files:"
               echo
               echo '```'
-              clean 12000 < corpus-diff.txt
+              clean 12000 < sync-diff.txt
               echo '```'
             fi
             if [ "$STATE" = broken ]; then
               echo
-              echo "The end of the test run:"
+              echo "The end of the build or of the test run:"
               echo
               echo '```'
-              cat tests-refreshed.txt tests.txt | tail -n 60 | clean 6000
+              clean 6000 < sync-tests.txt
               echo '```'
             fi
-            echo
-            echo "The CI run on this branch is dispatched by the workflow, since a pull request opened by GITHUB_TOKEN triggers none by itself."
           } > body.md
+          # only an update that changes nothing sluaint reports merges by itself
+          automerge=false
           case "$STATE" in
+            unchanged) automerge=true ;;
             reports) title="$title (reports changed)" ;;
-            broken) title="$title (needs work)" ;;
+            *) title="$title (needs work)" ;;
           esac
-          rm -f summary.txt corpus-diff.txt tests.txt tests-refreshed.txt
-          sh .github/open-sync-pr.sh engine "$COMMIT" "$title" body.md engine/VERSION.txt tests/corpus skills/slua-dev/references/error-codes.md
+          rm -f summary.txt sync-diff.txt sync-tests.txt
+          AUTOMERGE="$automerge" sh .github/open-sync-pr.sh engine "$COMMIT" "$title" body.md \
+            engine/VERSION.txt tests/corpus skills/slua-dev/references/error-codes.md

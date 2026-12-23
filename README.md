@@ -318,31 +318,57 @@ and tests the five binaries before it publishes them.
 
 ## Keeping up with Second Life
 
+SLua is still in beta: Linden Lab adds functions, renames things and changes
+the runtime every few weeks. `sluaint` is built from Linden Lab's own files,
+so it follows them, and it does so without anyone watching the repository:
+
+| What moves | Checked | What happens |
+| --- | --- | --- |
+| The definitions of the Second Life library ([lsl-definitions](https://github.com/secondlife/lsl-definitions)) | every day | `definitions/` is regenerated, `sluaint` rebuilt and tested with it, a pull request opened |
+| The compiler, the type checker and the VM ([slua](https://github.com/secondlife/slua)) | every day | the pin of `engine/VERSION.txt` moves, `sluaint` is rebuilt from the new sources and tested, a pull request opened |
+| The examples of the two SLua guides and the community scripts | every week | `tests/corpus/` is refreshed and the reports of `sluaint` on it rewritten, a pull request opened |
+
+Each pull request says what the update does: nothing `sluaint` reports
+changed, the reports changed (with their diff), or it needs work. Once an
+update of the definitions or of the engine is on `main`, a release is
+published by itself as the next patch version (`0.1.0`, then `0.1.1`...), and
+the launcher picks it up within a day: nobody has to reinstall anything.
+
+Three things keep this safe:
+
+- **The facts behind the rules are checked.** Every fact a rule states about
+  the runtime (0 as an index is an error, an unknown event name is refused...)
+  is recorded in [`engine/FACTS.json`](engine/FACTS.json) with the source file
+  and the lines that say so, and the tests check them against the pinned
+  sources: an engine update that changes one fails with the name of the rule
+  to review, and is never merged by itself.
+- **A gutted refresh is refused.** `update_definitions.py` writes nothing when
+  the new definitions hold much less than the current ones (a tenth of the
+  functions gone, no index parameter left...): that is a change of format,
+  to be read by a person.
+- **Real code is the witness.** The reports of `sluaint` on the 230 scripts of
+  the corpus are part of the tests: an update that changes one shows it.
+
+By hand:
+
 ```sh
 python tools/update_definitions.py            # the definitions, from the main branch of lsl-definitions
-python tools/update_definitions.py --ref <sha>
 python tools/update_definitions.py --check    # exit 1 when the copy is stale
+python tools/update_engine.py                 # the pin of the engine, from the main branch of slua
+python tools/update_engine.py --check         # exit 1 when the pin is behind
+python tools/import_examples.py --latest      # the corpus, from the head of each repository
 ```
 
-`definitions/` holds Linden Lab's type definitions, verbatim, and
-`slua_doc.json`, the reference generated from them; `definitions/VERSION.txt`
-records the commit. A GitHub Actions job runs the script every day, rebuilds
-`sluaint`, runs the tests and opens a pull request when Linden Lab changed
-something.
+Each takes `--ref` to go to a given commit.
 
-The engine is pinned in `engine/VERSION.txt`: the commit of secondlife/slua,
-the SHA-256 of its source archive and the Luau version it carries.
-`python tools/update_engine.py` moves the pin, and a second daily job does it
-whenever Linden Lab pushed to secondlife/slua: it rebuilds `sluaint` from the
-new sources, runs the tests and opens a pull request that says whether
-anything `sluaint` reports changed, with the diff of the `.expected` files
-when it did.
-
-SLua is still changing, so the rules must not rest on what the runtime did
-last month. Every fact a rule states about the runtime is recorded in
-[`engine/FACTS.json`](engine/FACTS.json) with the source file and the lines
-that say so, and the tests check them against the pinned sources: an engine
-update that changes one fails with the name of the rule to review.
+The pull requests of the syncs wait for a maintainer, as `main` requires a
+review. To have the safe ones merged without anyone (every refresh of the
+definitions and of the corpus that passes the tests, and the engine updates
+that change nothing `sluaint` reports), add a repository secret
+`AUTOMATION_TOKEN`: a fine-grained token of a maintainer with read and write
+access to the contents and the pull requests of this repository. The syncs
+then open their pull requests under that identity, CI runs on them, and
+`sync-automerge.yml` approves and merges them when it passed.
 
 ## Sources and related projects
 

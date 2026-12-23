@@ -5,7 +5,8 @@ name: Update corpus
 # them, run the tests and open a pull request. Two of the sources are the
 # SLua guide of Linden Lab and the one of Suzanna Linn: when the language
 # changes, their examples change, and the diff of the reports shows what
-# sluaint makes of it. Nothing reaches the default branch without review.
+# sluaint makes of it. The pull request is labelled automerge (see
+# sync-automerge.yml).
 
 on:
   schedule:
@@ -90,6 +91,7 @@ jobs:
       - name: Open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          AUTHOR_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
           ID: ${{ needs.refresh.outputs.id }}
         run: |
           # what comes from upstream (file names, the text of the reports) stays out of the Markdown and of the shell
@@ -106,8 +108,7 @@ jobs:
             echo '```'
             clean 12000 < corpus-diff.txt
             echo '```'
-            echo
-            echo "The CI run on this branch is dispatched by the workflow, since a pull request opened by GITHUB_TOKEN triggers none by itself."
           } > body.md
           rm -f summary.txt corpus-diff.txt
-          sh .github/open-sync-pr.sh corpus "$ID" "corpus: refresh from upstream" body.md tests/corpus
+          # the tests passed with the new corpus: it only changes test data
+          AUTOMERGE=true sh .github/open-sync-pr.sh corpus "$ID" "corpus: refresh from upstream" body.md tests/corpus

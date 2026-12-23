@@ -9,9 +9,14 @@
 # branch that still holds the bot's single commit is closed, one somebody pushed a fix on is left
 # alone. The PATHs are what is committed.
 #
-# Environment: GH_TOKEN (the token gh uses), GITHUB_REF_NAME (the base branch), GITHUB_OUTPUT.
-# A pull request opened with the token of a workflow starts no workflow by itself: CI is dispatched
-# on the branch.
+# Environment: GH_TOKEN (the token of the workflow), GITHUB_REF_NAME (the base branch), GITHUB_OUTPUT.
+#   AUTOMERGE=true   the sync is safe to merge once CI passed: the pull request gets the label
+#                    `automerge`, which sync-automerge.yml acts on
+#   AUTHOR_TOKEN     optional, the token of a maintainer (the secret AUTOMATION_TOKEN): the pull
+#                    request is opened under that identity. CI then starts on it like on any pull
+#                    request, and the workflows can approve it, which they cannot do for a pull
+#                    request of their own. Without it CI is dispatched on the branch and the pull
+#                    request waits for a maintainer.
 set -e
 if [ "$#" -lt 5 ]; then
   echo "usage: sh .github/open-sync-pr.sh PREFIX ID TITLE BODY_FILE PATH..." >&2
@@ -29,14 +34,25 @@ fi
 branch="$prefix/$id"
 base="${GITHUB_REF_NAME:-main}"
 
-if [ -n "$(gh pr list --head "$branch" --state all --json number --jq '.[].number')" ]; then
-  echo "a pull request for $branch is open or was closed: nothing to do"
-  exit 0
+# One sync, one pull request. An open one that conflicts with the base branch (another sync was
+# merged first) and still holds the bot's single commit is proposed again from the current base;
+# any other one, open, merged or closed by a maintainer, is left as it is.
+refresh=""
+existing=$(gh pr list --head "$branch" --state all --limit 1 --json number,state,mergeable,commits \
+  --jq '.[0] | select(. != null) | "\(.number) \(.state) \(.mergeable) \(.commits | length)"')
+if [ -n "$existing" ]; then
+  number=$(echo "$existing" | cut -d' ' -f1)
+  if [ "$(echo "$existing" | cut -d' ' -f2-)" = "OPEN CONFLICTING 1" ]; then
+    refresh="$number"
+    echo "#$refresh conflicts with $base: proposed again from the current $base"
+  else
+    echo "a pull request for $branch exists (#$number): nothing to do"
+    exit 0
+  fi
 fi
 olds=$(gh pr list --base "$base" --state open --limit 30 --json number,headRefName,isCrossRepository,commits \
-  --jq ".[] | select(.isCrossRepository == false and (.headRefName | startswith(\"$prefix/\")) and (.commits | length) == 1) | .number")
+  --jq ".[] | select(.isCrossRepository == false and (.headRefName | startswith(\"$prefix/\")) and .headRefName != \"$branch\" and (.commits | length) == 1) | .number")
 
-git push origin --delete "$branch" 2>/dev/null || true   # a branch left by a run that failed before its pull request
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 git checkout -b "$branch"
@@ -46,13 +62,29 @@ if git diff --cached --quiet; then
   exit 0
 fi
 git commit -m "$title"
-git push origin "$branch"
-url=$(gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body")
-echo "opened $url"
+if [ -n "$refresh" ]; then
+  git push --force origin "$branch"
+  gh pr edit "$refresh" --title "$title" --body-file "$body"
+  url=$(gh pr view "$refresh" --json url --jq .url)
+  gh workflow run ci.yml --ref "$branch" || echo "::warning::could not dispatch ci.yml on $branch, run it by hand"
+else
+  git push origin --delete "$branch" 2>/dev/null || true   # a branch left by a run that failed before its pull request
+  git push origin "$branch"
+  if [ -n "$AUTHOR_TOKEN" ]; then
+    url=$(GH_TOKEN="$AUTHOR_TOKEN" gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body")
+  else
+    url=$(gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$body")
+    gh workflow run ci.yml --ref "$branch" || echo "::warning::could not dispatch ci.yml on $branch, run it by hand"
+  fi
+fi
+echo "proposed in $url"
 if [ -n "$GITHUB_OUTPUT" ]; then
   echo "url=$url" >> "$GITHUB_OUTPUT"
 fi
-gh workflow run ci.yml --ref "$branch" || echo "::warning::could not dispatch ci.yml on $branch, run it by hand"
+if [ "$AUTOMERGE" = true ]; then
+  gh label create automerge --color 0e8a16 --description "An automatic sync that is safe to merge once CI passed" 2>/dev/null || true
+  gh pr edit "$url" --add-label automerge || echo "::warning::could not label $url, it will wait for a maintainer"
+fi
 for old in $olds; do
   gh pr close "$old" --delete-branch --comment "Superseded by $url." ||
     echo "::warning::could not close #$old or delete its branch, check it by hand"
