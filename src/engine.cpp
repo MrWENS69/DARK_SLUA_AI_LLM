@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "rules.h"
 #include "util.h"
 
 #include "Luau/Ast.h"
@@ -123,6 +124,7 @@ struct ScriptFacts : Luau::AstVisitor
     std::unordered_map<std::string, std::vector<GlobalWrite>> globalWrites;
     std::vector<GlobalRead> topLevelReads;                          // globals read outside every function
     std::vector<Luau::AstExprIndexName*> memberReads;
+    std::vector<Luau::AstExprCall*> globalCalls;                    // calls of a global: `vector(...)`
 
     bool insideFunction(const Luau::Location& location) const
     {
@@ -201,6 +203,13 @@ struct ScriptFacts : Luau::AstVisitor
     bool visit(Luau::AstExprIndexName* node) override
     {
         memberReads.push_back(node);
+        return true;
+    }
+
+    bool visit(Luau::AstExprCall* node) override
+    {
+        if (node->func->is<Luau::AstExprGlobal>())
+            globalCalls.push_back(node);
         return true;
     }
 
@@ -495,7 +504,28 @@ struct Engine::Impl
         else if (Luau::get<Luau::OptionalValueAccess>(error))
             diagnostic.code = "W2004";
         else if (Luau::get<Luau::CannotCallNonFunction>(error))
+        {
             diagnostic.code = "W2005";
+            // vector, quaternion and uuid are a constructor and a library at once. When the arguments do
+            // not fit the constructor the checker falls back on the library and says it cannot be called.
+            for (Luau::AstExprCall* call : facts.globalCalls)
+            {
+                if (!(call->func->location.begin == error.location.begin))
+                    continue;
+                const char* name = call->func->as<Luau::AstExprGlobal>()->name.value;
+                std::optional<Luau::Binding> binding = frontend->globals.globalScope->linearSearchForBinding(name, false);
+                const Luau::IntersectionType* both = binding ? Luau::get<Luau::IntersectionType>(Luau::follow(binding->typeId)) : nullptr;
+                if (!both)
+                    break;
+                for (Luau::TypeId part : both->parts)
+                    if (Luau::get<Luau::FunctionType>(Luau::follow(part)))
+                    {
+                        diagnostic.code = "W2001";
+                        diagnostic.message = std::string("the arguments do not fit ") + name + ", which is " + typeName(part);
+                    }
+                break;
+            }
+        }
         else if (Luau::get<Luau::MissingProperties>(error))
             diagnostic.code = "W2006";
         else if (Luau::get<Luau::UnknownRequire>(error) || Luau::get<Luau::IllegalRequire>(error))
@@ -540,7 +570,8 @@ struct Engine::Impl
         diagnostic.endColumn = location.end.column + 1;
     }
 
-    void compile(const std::string& source, std::vector<Diagnostic>& out) const
+    // The bytecode of the script, or nothing when it does not compile (which is then reported).
+    std::optional<std::string> compile(const std::string& source, std::vector<Diagnostic>& out) const
     {
         // The options the SLua tools compile scripts with.
         Luau::CompileOptions compileOptions;
@@ -552,6 +583,7 @@ struct Engine::Impl
         {
             Luau::BytecodeBuilder bytecode;
             Luau::compileOrThrow(bytecode, source, compileOptions);
+            return bytecode.getBytecode();
         }
         catch (const Luau::ParseErrors&)
         {
@@ -565,6 +597,7 @@ struct Engine::Impl
             place(diagnostic, error.getLocation());
             out.push_back(std::move(diagnostic));
         }
+        return std::nullopt;
     }
 
     FileResult check(const std::string& path, const std::string& source)
@@ -617,6 +650,13 @@ struct Engine::Impl
                     Diagnostic diagnostic;
                     diagnostic.code = lintCode(int(warning.code));
                     diagnostic.message = oneLine(warning.text);
+                    if (warning.code == Luau::LintWarning::Code_FunctionUnused)
+                    {
+                        // "Function 'touch_start' is never used": said in Second Life's terms when it is an event
+                        size_t open = warning.text.find('\''), close = warning.text.find('\'', open + 1);
+                        if (open != std::string::npos && close != std::string::npos && options.rules)
+                            unusedEventFunction(warning.text.substr(open + 1, close - open - 1), diagnostic);
+                    }
                     place(diagnostic, warning.location);
                     diagnostic.severity = Severity::Warning;
                     found.push_back(std::move(diagnostic));
@@ -634,11 +674,40 @@ struct Engine::Impl
         if (!syntaxError)
         {
             readBeforeAssignment(facts, found);
-            compile(source, found);
+            if (options.rules && module)
+            {
+                RuleContext context;
+                context.source = module;
+                Luau::ModulePtr typed = analyzed ? frontend->moduleResolver.getModule(path) : nullptr;
+                context.module = typed.get();
+                context.llReassigned = facts.globalWrites.count("ll") != 0;
+                checkRules(context, found);
+            }
+            std::optional<std::string> bytecode = compile(source, found);
+            if (bytecode && options.rules)
+                checkBytecode(*bytecode, found);
         }
 
+        // What a rule says in Second Life's terms replaces what the checker says about the same construct.
+        std::unordered_set<unsigned> eventLines, indexLines;
+        for (const Diagnostic& d : found)
+            if (d.code == "E1106" || d.code == "E1107")
+                eventLines.insert(d.line);
+            else if (d.code == "E1104")
+                indexLines.insert(d.line);
         found.erase(
-            std::remove_if(found.begin(), found.end(), [&](const Diagnostic& d) { return options.disabled.count(d.code) != 0; }),
+            std::remove_if(
+                found.begin(), found.end(),
+                [&](const Diagnostic& d)
+                {
+                    bool typeFinding = d.code.compare(0, 2, "W2") == 0;
+                    if (eventLines.count(d.line) && (typeFinding || d.code == "E1102"))
+                        return true;
+                    if (indexLines.count(d.line) && typeFinding)
+                        return true;
+                    return options.disabled.count(d.code) != 0;
+                }
+            ),
             found.end()
         );
         std::stable_sort(

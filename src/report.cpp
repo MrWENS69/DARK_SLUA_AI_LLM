@@ -63,7 +63,7 @@ std::string jsonReport(const Run& run, const Options& options)
     out += "  \"definitions\": {\"source\": \"secondlife/lsl-definitions\", \"commit\": " + jsonString(SLUAINT_DEFINITIONS_COMMIT) + "},\n";
     out += "  \"options\": {\"mode\": " + jsonString(modeName(options.mode)) + ", \"solver\": " +
            jsonString(options.newSolver ? "new" : "old") + ", \"lint\": " + (options.lint ? "true" : "false") +
-           ", \"strict\": " + (run.strict ? "true" : "false") + ", \"disabled\": [";
+           ", \"rules\": " + (options.rules ? "true" : "false") + ", \"strict\": " + (run.strict ? "true" : "false") + ", \"disabled\": [";
     bool first = true;
     for (const std::string& code : options.disabled)
     {

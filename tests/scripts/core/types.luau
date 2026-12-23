@@ -20,7 +20,12 @@ print(settings.volume) -- $[W2004]
 
 -- a string where a uuid is expected is converted by SLua: not reported
 ll.Listen(0, "", "", "")
+LLEvents:on("listen", print)
 ll.RegionSayTo("00000000-0000-0000-0000-000000000000", 0, "hello")
 
+-- vector, quaternion and uuid are constructors: wrong arguments are said as such
+local spot = vector(tonumber("1"), 2, 3) -- $[W2001]
+local turn = quaternion(1, 2, 3) -- $[W2001]
+
 local unknownType: Colour = nil -- $[W2012]
-print(owner, position, nextIndex, unknownType)
+print(owner, position, nextIndex, unknownType, spot, turn)
