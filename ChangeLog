@@ -1,3 +1,10 @@
+0.4.0: 2026-12-23
+	- new error E1108: a field of a library table is assigned. ll, string, math, _G and the others are read-only in SLua, so ll.Say = ..., function string.trim() or _G.count = 1 always raise an error; replacing an existing function passed without a word before. The message says what to write instead
+	- scripts split in several files: --run and --test follow require, with the modules written into the script the way Linden Lab's VS Code extension does before upload. A module is loaded once and shared, and has globals of its own; an error names the module and its line
+	- require finds the aliases of .luaurc and the init.luau of a folder, for the checker too: both were a W2007
+	- each platform joins a release as soon as its own tests pass, without waiting for the others; the notes of a release name the ones that are not there yet, and the launcher takes the version before meanwhile
+	- --doc: both delays Linden Lab gives for ll.TextBox and ll.OpenFloater (already in 0.3.1)
+
 0.3.0: 2026-12-23
 	- sluaint --test, wrong answers of 0.2.0 corrected: llcompat was refused the
 	  index 0 it counts from; options written as a dictionary, { method = "POST" },
