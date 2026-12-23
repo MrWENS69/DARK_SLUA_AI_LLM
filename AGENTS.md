@@ -1,0 +1,136 @@
+# Working on this repository (guide for agents and contributors)
+
+This is `sluaint`, a linter for Second Life SLua scripts. The checker is a
+C++17 program built on Linden Lab's SLua sources; Python scripts keep its data
+current, import its test corpus and launch it for `uvx`. The repository is
+public: never commit personal data, credentials, or anything that belongs to a
+private project.
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `CMakeLists.txt`, `cmake/embed.cmake` | The build. Downloads secondlife/slua at the pinned commit (SHA-256 checked), embeds the files of `definitions/` in the binary as byte arrays. |
+| `engine/VERSION.txt` | The pin of the engine: commit of secondlife/slua, SHA-256 of its source archive, Luau version. |
+| `definitions/` | Linden Lab's definitions. `secondlife.d.luau` and `secondlife_newsolver.d.luau` are verbatim; `slua_doc.json` is generated (the reference of `--doc` and the data of the rules); `VERSION.txt` names the commit. Never hand-edited. |
+| `src/main.cpp` | The command line: options, files and directories, exit status. |
+| `src/engine.cpp`, `engine.h` | One script through the SLua front end: syntax, compilation, types, lints. Turns the checker's findings into diagnostics (`convert`), with the messages for LSL habits. |
+| `src/rules.cpp`, `rules.h` | The Second Life specific rules, on the syntax tree and the inferred types. One comment per rule names the fact and its source. |
+| `src/bytecode.cpp` | Loads the compiled script in a VM and reads the line table of each function (`W4001`). |
+| `src/diagnostics.cpp` | The table of codes: code, name, severity, one-line meaning. |
+| `src/reference.cpp`, `json.cpp` | The embedded `slua_doc.json`, parsed on first use: index parameters, option tables, event names. |
+| `src/doc.cpp` | `sluaint --doc`. |
+| `src/report.cpp` | Text and JSON reports, the assertion markers of `-A`. |
+| `sluaint/` | The Python launcher (`launcher.py`) and the version (`_version.py`, read by CMake and by `pyproject.toml`). Standard library only. |
+| `tools/update_definitions.py`, `miniyaml.py` | Refresh `definitions/` from secondlife/lsl-definitions. `miniyaml.py` reads the YAML subset those files use and refuses anything else. |
+| `tools/import_examples.py` | Refreshes `tests/corpus/` from the commits pinned in it, and rewrites the `.expected` files (`--refresh-expected` only does that). |
+| `tools/gen_error_codes.py` | Regenerates `skills/slua-dev/references/error-codes.md` from `sluaint --codes --json`; holds the "what to do" of each code. |
+| `tests/scripts/` | The corpus with assertion markers. One folder per area: `core/`, `rules/`, `cli/`. |
+| `tests/corpus/` | Third-party scripts, byte for byte, with `.expected` reports. Generated, never hand-edited. |
+| `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
+| `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop, the verified facts, the code table, templates. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux, macOS and Windows), `update-definitions.yml` (daily sync, opens a pull request), `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
+
+## Build and test
+
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --target sluaint --parallel
+python -m unittest discover -s tests -p 'test_*.py'
+```
+
+The first build compiles the SLua libraries (about ten minutes); afterwards
+only the files of `src/` are rebuilt. Every test must pass before a commit.
+`SLUAINT=<path>` points the tests at another binary; `SLUAINT_REQUIRED=1`
+makes a missing binary a failure instead of a skip.
+
+## Words used here
+
+- *diagnostic*: one finding. An *error* (`E1xxx`) means the script cannot work
+  as written; a *warning* (`W2xxx` type checker, `W30NN` Luau lint, `W4xxx`
+  Second Life rule) that it very likely does not do what was meant.
+- *engine*: the pinned SLua sources. *definitions*: Linden Lab's description
+  of the Second Life library.
+- *corpus*: the scripts under `tests/scripts/`, with markers. *third-party
+  corpus*: `tests/corpus/`.
+- *assertion marker*: a `$[E1104]` in a comment of a corpus script, naming the
+  diagnostic expected on that line; `sluaint -A` checks them.
+- *expected file*: `NAME.expected` next to a third-party script, the exact
+  report of `sluaint` on it.
+
+## Adding a diagnostic
+
+1. Append the code to the table of `src/diagnostics.cpp`, in its series.
+   Never renumber or reuse a code: programs read them.
+2. Implement it: in `src/rules.cpp` for a check on the syntax tree, in
+   `convert` of `src/engine.cpp` to say a finding of the type checker better.
+3. A rule about Second Life states a **fact**, and a comment above it names
+   where the fact was read: the file and function of secondlife/slua, or the
+   field of lsl-definitions. "It is said that" is not a source. When the fact
+   cannot be verified, there is no rule.
+4. Prefer silence to a doubtful report: a rule that can be wrong on correct
+   code is narrowed until it is not (see how `W4004` leaves variables alone).
+5. Add `tests/scripts/<area>/<name>.luau` with a marker on every line where
+   the diagnostic must fire, and the cases where it must **not** fire, without
+   a marker. `-A` fails on unexpected diagnostics too.
+6. Run `python tools/gen_error_codes.py` after adding its "what to do" to
+   `FIXES`, and `python tools/import_examples.py --refresh-expected`; read the
+   diff of the `.expected` files: each new line on real code must be right.
+7. Mention it in the tables of `README.md`; if it enforces a rule of the
+   language, state the rule in `skills/slua-dev/SKILL.md` and source it in
+   `skills/slua-dev/references/slua-for-ai.md`.
+
+## Style
+
+- C++17, four-space indentation, the brace style of the surrounding code.
+  The Luau headers are the only dependency; no other library.
+- One line per diagnostic, always: messages go through `oneLine()`. A message
+  says what is wrong and what to write instead, in one sentence.
+- Output is the same bytes on every platform (LF, forward slashes for scanned
+  directories): reports are compared in tests.
+- Python: standard library only, Python 3.8+, no third-party package.
+- Line endings are LF in the repository (`.gitattributes`); `tests/corpus/` is
+  never normalized.
+
+## Definitions and engine
+
+Never edit `definitions/` by hand. Run `python tools/update_definitions.py`,
+rebuild, run the tests, and commit the files that changed with a message that
+names the lsl-definitions commit. The daily workflow does it and opens the
+pull request.
+
+To move the engine, change the three values of `engine/VERSION.txt` (the
+SHA-256 is the one of
+`https://github.com/secondlife/slua/archive/<commit>.tar.gz`), rebuild, run
+the tests, refresh the `.expected` files and read their diff.
+
+## Third-party examples
+
+Real-world code in `tests/corpus/` comes from public repositories under a
+license that allows it (MIT, CC0, Apache-2.0), never from a private project
+and never from a repository without an explicit license. The code stays as
+published, with the `LICENSE` of its repository and a `SOURCE.txt`. A new
+source is a new entry of `SOURCES` in `tools/import_examples.py`, a row in
+`tests/corpus/README.md` and in `NOTICE.md`.
+
+## Commits and releases
+
+- One topic per commit, imperative subject, body explains why.
+- `main` is protected: every change lands through a pull request with a
+  passing CI. One issue, one branch, one pull request; the branch is deleted
+  when it is merged.
+- A release is a pull request that sets `sluaint/_version.py` and adds the
+  entry of the version at the top of `ChangeLog` (`X.Y.Z: YYYY-MM-DD`, then
+  tab-indented `- ` items: they are the release notes). When it reaches
+  `main`, `release.yml` tags `vX.Y.Z`, builds and tests the five binaries and
+  publishes them with `SHA256SUMS.txt`. The launcher downloads from there, so
+  the asset names (`sluaint_<tag>_<platform>.zip`) are a contract.
+
+## Public repository rules
+
+- No real names, UUIDs of people, region names, URLs of private services, API
+  keys, or scripts from private projects, not even in tests or examples.
+- Test scripts are self-contained and generic.
+- Third-party code under an open license is kept as published; it never
+  contains anything about the maintainers or their projects.
+- Issues and commit messages describe the change, not the person.
