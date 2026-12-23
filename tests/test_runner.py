@@ -175,18 +175,18 @@ class LibraryTest(unittest.TestCase):
     """runner/sluatest.luau: what the wiki documents is what the library has."""
 
     def test_the_documented_functions_exist(self):
-        library = (ROOT / "runner" / "sluatest.luau").read_text(encoding="utf-8")
+        library = "".join((ROOT / "runner" / name).read_text(encoding="utf-8") for name in ("sluatest.luau", "prims.luau"))
         page = (ROOT / "wiki" / "Testing-scripts.md").read_text(encoding="utf-8")
-        documented = set(re.findall(r"`((?:test\.|script:)\w+)\(", page))
+        documented = set(re.findall(r"`((?:test\.|script:|prim:)\w+)\(", page))
         self.assertGreater(len(documented), 20)
         for name in sorted(documented):
-            definition = "function %s(" % name.replace("script:", "Script:")
+            definition = "function %s(" % name.replace("script:", "Script:").replace("prim:", "Prim:")
             self.assertIn(definition, library, "%s is documented, not defined" % name)
-        defined = set(re.findall(r"^function (test\.\w+|Script:\w+)\(", library, re.M))
+        defined = set(re.findall(r"^function (test\.\w+|Script:\w+|Prim:\w+)\(", library, re.M))
         for name in sorted(defined):
             if name.startswith("Script:_") or name == "test.smoke":
                 continue
-            self.assertIn("`%s(" % name.replace("Script:", "script:"), page, "%s is not documented in the wiki" % name)
+            self.assertIn("`%s(" % name.replace("Script:", "script:").replace("Prim:", "prim:"), page, "%s is not documented in the wiki" % name)
 
 
 if __name__ == "__main__":

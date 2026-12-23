@@ -63,6 +63,7 @@ local function describe(value)
     end
     return tostring(value)
 end
+world.describe = describe
 
 local function same(a, b)
     if a == b then
@@ -549,6 +550,15 @@ function test.object(fields)
     return if fields == nil then world.objects[1] else world.object(fields)
 end
 
+-- The prim of an object with that link number (the root of the default object without any): what
+-- it looks like can be read and changed. Fields: key, name, desc, pos and rot (from the root for a
+-- child), scale, text, text_color, text_alpha, sides, faces, where faces[0] is the first one, with
+-- color, alpha, texture, repeats, offsets, rotation, fullbright, glow, shiny, bump. Every other
+-- parameter goes through prim:set({ PRIM_... }) and prim:get({ PRIM_... }).
+function test.prim(link, object)
+    return world.prim(object or world.objects[1], link or 1)
+end
+
 -- The objects, the default one first, with the ones the scripts rezzed.
 function test.objects()
     return world.objects
@@ -924,6 +934,7 @@ end
 
 -- What `sluaint --run` does: starts a script and says what it did.
 function test.smoke(path)
+    world.objects[1].grows = true -- the prims the script names are there
     local script = test.load(path, { expect_fault = true })
     test.advance(1)
     for _, line in script.printed do

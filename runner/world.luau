@@ -58,6 +58,8 @@ local function truth(value)
     return value == true or (type(value) == "number" and value ~= 0)
 end
 
+world.same, world.clip, world.truth = same, clip, truth -- for runner/prims.luau
+
 -- --- avatars and objects ------------------------------------------------------------------
 
 function world.avatar(name, fields)
@@ -135,6 +137,7 @@ local function prims(object)
     end
     return count
 end
+world.prims = prims
 
 -- The link number a script reads: 0 for an object of one prim.
 local function linkOf(script)
@@ -296,6 +299,7 @@ end
 local function complain(script, text)
     note(script, "debug", DEBUG_CHANNEL, text)
 end
+world.complain = complain
 
 local function speak(script, how, channel, text, to)
     text = clip(text, if how == "InstantMessage" then 1023 else 1024)
@@ -304,7 +308,8 @@ local function speak(script, how, channel, text, to)
         return
     end
     local object = script.object
-    world.carry(channel, object.name, object.key, text, { range = RANGES[how], from = object.pos, except = object, to = to })
+    local prim = world.primOf(script) -- the one that speaks: its name, its key, its place
+    world.carry(channel, prim.name, prim.key, text, { range = RANGES[how], from = world.place(prim), except = object, to = to })
 end
 
 local function show(script, avatar, text, channel, buttons)
@@ -578,13 +583,6 @@ local function answer(script, value)
     return id
 end
 
-local function place(field)
-    return function(script, value)
-        script.object[field] = value
-        return true
-    end
-end
-
 local function rez(script, item, pos, rot, start, text)
     local source = script.object.inventory[item]
     if not source or source.type ~= INVENTORY_OBJECT then
@@ -680,38 +678,25 @@ world.functions = {
     -- the object
     GetOwner = of("owner"),
     GetCreator = of("owner"),
-    GetKey = of("key"),
-    GetObjectName = of("name"),
-    SetObjectName = function(script, name) script.object.name = clip(name, 63) end,
-    GetObjectDesc = of("desc"),
-    SetObjectDesc = function(script, desc) script.object.desc = clip(desc, 127) end,
-    GetPos = of("pos"), GetLocalPos = of("pos"), GetRootPosition = of("pos"),
-    SetPos = place("pos"), SetRegionPos = place("pos"),
-    GetRot = of("rot"), GetLocalRot = of("rot"), GetRootRotation = of("rot"),
-    SetRot = place("rot"), SetLocalRot = place("rot"),
-    GetScale = of("scale"),
-    SetScale = function(script, scale)
-        script.object.scale = vector(math.clamp(scale.x, 0.01, 64), math.clamp(scale.y, 0.01, 64), math.clamp(scale.z, 0.01, 64))
-    end,
-    GetNumberOfSides = function() return 6 end, -- a box
     GetEnergy = function() return 1 end,
-    SetText = function(script, text) script.object.text = clip(text, 254) end,
     GetAttached = of("attached"),
     GetStartParameter = of("start"),
     GetStartString = of("start_string"),
     GetLinkNumber = linkOf,
     GetNumberOfPrims = function(script) return prims(script.object) end,
-    GetLinkName = of("name"),
-    GetLinkKey = of("key"),
     GetOwnerKey = function(_, key)
-        local object = find(world.objects, key)
+        local object = world.primWithKey(key)
         return if object then object.owner else key
     end,
     GetObjectDetails = function(_, key, wanted)
-        local object, avatar = find(world.objects, key), world.avatarOf(key)
-        local entry = object or avatar
+        local object, prim = world.primWithKey(key)
+        local entry = prim or world.avatarOf(key)
         if not entry then
             return {}
+        end
+        local pos, rot = entry.pos, ZERO_ROTATION
+        if prim then
+            pos, rot = world.place(prim)
         end
         local running, total = 0, 0
         for _, script in world.scripts do
@@ -721,12 +706,20 @@ world.functions = {
             end
         end
         local details = {
-            [OBJECT_NAME] = entry.name, [OBJECT_DESC] = entry.desc or "", [OBJECT_POS] = entry.pos, [OBJECT_ROT] = entry.rot or ZERO_ROTATION,
-            [OBJECT_VELOCITY] = ZERO_VECTOR, [OBJECT_OWNER] = entry.owner or entry.key, [OBJECT_CREATOR] = entry.owner or entry.key,
-            [OBJECT_GROUP] = if object then object.group else NULL_KEY, [OBJECT_ROOT] = entry.key, [OBJECT_ATTACHED_POINT] = entry.attached or 0,
+            [OBJECT_NAME] = entry.name, [OBJECT_DESC] = entry.desc or "", [OBJECT_POS] = pos, [OBJECT_ROT] = rot,
+            [OBJECT_VELOCITY] = ZERO_VECTOR, [OBJECT_OWNER] = if object then object.owner else entry.key, [OBJECT_CREATOR] = if object then object.owner else entry.key,
+            [OBJECT_GROUP] = if object then object.group else NULL_KEY, [OBJECT_ROOT] = if object then object.key else entry.key,
+            [OBJECT_ATTACHED_POINT] = if object then object.attached else 0,
             [OBJECT_PRIM_COUNT] = if object then prims(object) else 0, [OBJECT_TOTAL_SCRIPT_COUNT] = total, [OBJECT_RUNNING_SCRIPT_COUNT] = running,
-            [OBJECT_REZZER_KEY] = entry.rezzer or NULL_KEY, [OBJECT_SCALE] = entry.scale or ZERO_VECTOR, [OBJECT_TEXT] = entry.text or "",
+            [OBJECT_REZZER_KEY] = if object then object.rezzer or NULL_KEY else NULL_KEY, [OBJECT_SCALE] = entry.scale or ZERO_VECTOR,
         }
+        if prim then
+            details[OBJECT_TEXT], details[OBJECT_TEXT_COLOR], details[OBJECT_TEXT_ALPHA] = prim.text, prim.text_color, prim.text_alpha
+            details[OBJECT_PHYSICS], details[OBJECT_PHANTOM] = object.physics == true, object.phantom == true
+            details[OBJECT_TEMP_ON_REZ] = object.temporary == true
+            details[OBJECT_CLICK_ACTION], details[OBJECT_MATERIAL] = prim.click_action, prim.material
+            details[OBJECT_LINK_NUMBER] = if prims(object) > 1 then prim.link or 1 else 0
+        end
         local out = {}
         for index, detail in wanted do
             out[index] = if details[detail] == nil then "" else details[detail]

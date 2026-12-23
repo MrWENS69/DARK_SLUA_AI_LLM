@@ -17,7 +17,7 @@
 #include <vector>
 
 // The harness hands the arguments of an ll function to the function the test library defined,
-// and its result back. Three things a script relies on are lost on the way, and are put back
+// and its result back. Four things a script relies on are lost on the way, and are put back
 // here, by a function placed in front of the one of the harness:
 //
 //   indexes       ll counts from 1 and refuses 0, llcompat counts from 0 as LSL does. The
@@ -26,6 +26,8 @@
 //                 error are the ones of luaSL_checkindexlike (VM/src/llsl.cpp).
 //   not found     a function that returns an index answers nil in ll and -1 in llcompat when
 //                 there is none; the library answers 0.
+//   booleans      in the lists that hold some (ll.GetPrimitiveParams), true and false in ll, 1 and 0
+//                 in llcompat, as luaSL_pushboollike (VM/src/llsl.cpp) does for a single one.
 //   dictionaries  the harness copies the list part of a table only (HarnessValue::read), so the
 //                 options { method = "POST" } would arrive empty.
 
@@ -151,6 +153,18 @@ int callPlayed(lua_State* L)
     lua_pushvalue(L, lua_upvalueindex(3));
     lua_insert(L, 1);
     lua_call(L, count, 1);
+
+    if (compat && lua_istable(L, -1))
+        for (int position = 1, last = lua_objlen(L, -1); position <= last; ++position)
+        {
+            lua_rawgeti(L, -1, position);
+            if (lua_isboolean(L, -1))
+            {
+                lua_pushinteger(L, lua_toboolean(L, -1));
+                lua_rawseti(L, -3, position);
+            }
+            lua_pop(L, 1);
+        }
 
     if (reference.indexResults.count(name) && lua_isnumber(L, -1))
     {

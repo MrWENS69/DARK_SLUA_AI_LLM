@@ -367,7 +367,7 @@ nine templates of the skill ship with their tests, in
 passed, 1 when one failed, 2 when nothing could be run.
 
 A passing test says the logic is right. It does not replace a try in-world:
-there is no physics, no appearance, no land and no lag.
+there is no physics, no land and no lag, and nothing is drawn.
 
 ## Building
 

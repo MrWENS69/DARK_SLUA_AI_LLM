@@ -31,6 +31,8 @@ extern const unsigned char sluaint_test_computed[];
 extern const std::size_t sluaint_test_computed_size;
 extern const unsigned char sluaint_test_world[];
 extern const std::size_t sluaint_test_world_size;
+extern const unsigned char sluaint_test_prims[];
+extern const std::size_t sluaint_test_prims_size;
 
 namespace sluaint
 {
@@ -323,6 +325,85 @@ int hostDefinitions(lua_State* L)
     return 1;
 }
 
+// A limit of a value: a number, or a vector.
+void pushLimit(lua_State* L, const Json& limit)
+{
+    if (limit.kind == Json::Kind::Array && limit.array.size() == 3)
+        lua_pushvector(L, float(limit.array[0].number), float(limit.array[1].number), float(limit.array[2].number));
+    else
+        lua_pushnumber(L, limit.number);
+}
+
+// The values that follow a flag: {name = "PRIM_COLOR", values = {{name, type, min, max, access}...},
+// clearable, kinds = {[0] = the same for PRIM_TYPE_BOX...}}.
+void pushRule(lua_State* L, const std::string& name, const Json& rule)
+{
+    lua_newtable(L);
+    lua_pushstring(L, name.c_str());
+    lua_setfield(L, -2, "name");
+    lua_pushboolean(L, rule.flag("clearable"));
+    lua_setfield(L, -2, "clearable");
+    lua_newtable(L);
+    if (const Json* values = rule.get("values"))
+        for (size_t index = 0; index < values->array.size(); ++index)
+        {
+            const Json& value = values->array[index];
+            lua_newtable(L);
+            for (const char* field : {"name", "type", "access"})
+                if (!value.text(field).empty())
+                {
+                    lua_pushstring(L, value.text(field).c_str());
+                    lua_setfield(L, -2, field);
+                }
+            for (const char* field : {"min", "max"})
+                if (const Json* limit = value.get(field))
+                {
+                    pushLimit(L, *limit);
+                    lua_setfield(L, -2, field);
+                }
+            lua_rawseti(L, -2, int(index) + 1);
+        }
+    lua_setfield(L, -2, "values");
+    if (const Json* kinds = rule.get("kinds"))
+    {
+        lua_newtable(L);
+        for (const Json& kind : kinds->array)
+        {
+            const Json* entry = Reference::get().constants->get(kind.string);
+            const Json* more = entry ? entry->get("rule") : nullptr;
+            if (!more)
+                continue;
+            pushRule(L, kind.string, *more);
+            lua_rawseti(L, -2, int(std::strtol(entry->text("value").c_str(), nullptr, 0)));
+        }
+        lua_setfield(L, -2, "kinds");
+    }
+}
+
+// host.rules("PrimParam"): the flags a list takes, by their value.
+int hostRules(lua_State* L)
+{
+    const std::string list = luaL_checkstring(L, 1);
+    const Reference& reference = Reference::get();
+    lua_newtable(L);
+    if (!reference.error.empty())
+        return 1;
+    for (const auto& [name, entry] : reference.constants->object)
+    {
+        const Json* lists = entry.get("lists");
+        const Json* rule = entry.get("rule");
+        if (!lists || !rule)
+            continue;
+        for (const Json& other : lists->array)
+            if (other.string == list)
+            {
+                pushRule(L, name, *rule);
+                lua_rawseti(L, -2, int(std::strtol(entry.text("value").c_str(), nullptr, 0)));
+            }
+    }
+    return 1;
+}
+
 // host.digest(algorithm, data) and host.digest(algorithm, data, key): raw bytes, nil for an
 // algorithm that is not known
 int hostDigest(lua_State* L)
@@ -544,6 +625,8 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setfield(L, -2, "events");
     lua_pushcfunction(L, hostDefinitions, "definitions");
     lua_setfield(L, -2, "definitions");
+    lua_pushcfunction(L, hostRules, "rules");
+    lua_setfield(L, -2, "rules");
     lua_pushcfunction(L, hostDigest, "digest");
     lua_setfield(L, -2, "digest");
     lua_pushcfunction(L, hostMatches, "matches");
@@ -569,6 +652,7 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     bool ready = true;
     for (const std::string& part : {std::string(reinterpret_cast<const char*>(sluaint_test_computed), sluaint_test_computed_size),
              std::string(reinterpret_cast<const char*>(sluaint_test_world), sluaint_test_world_size),
+             std::string(reinterpret_cast<const char*>(sluaint_test_prims), sluaint_test_prims_size),
              std::string(reinterpret_cast<const char*>(sluaint_test_library), sluaint_test_library_size)})
         ready = ready && runChunk(L, part, "=sluatest", false, error);
     if (!ready)

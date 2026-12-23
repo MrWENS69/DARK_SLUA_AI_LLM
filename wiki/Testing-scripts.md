@@ -167,10 +167,49 @@ A check that fails says what happened instead: `door.luau did not say
 | `test.avatar(name, fields)` | somebody in the region: `test.avatar("Jane Doe", { pos = vector(130, 128, 25) })`. Fields: `key`, `username`, `display_name`, `group`, `pos`, `online` |
 | `test.object(fields)` | another object, for `test.load`. Fields: `key`, `name`, `desc`, `owner`, `group`, `pos`, `rot`, `scale`, `prims`. Without fields, the object the scripts are in by default: `test.object().desc = "debug"` |
 | `test.objects()` | every object, with the ones the scripts rezzed |
+| `test.prim(link, object)` | a prim of an object: what it looks like, read and changed. The root of the default object without arguments; a prim that was not there is added. Fields: see below |
+| `prim:set(rules)` | writes parameters, with the lists of `ll.SetLinkPrimitiveParamsFast`: `test.prim(2):set({ PRIM_GLOW, 0, 0.5 })` |
+| `prim:get(params)` | reads parameters, as `ll.GetLinkPrimitiveParams` does: `test.prim(2):get({ PRIM_POINT_LIGHT })` |
 | `test.notecard(name, content, options)` | puts a notecard in the object: text, or a table of lines. Options: `object`, `cached` |
 | `test.item(name, kind, options)` | puts another item in it: `test.item("ball", INVENTORY_OBJECT)` |
 | `test.stub(name, answer)` | the answer of an `ll` function, for every script: a value, or a function of the script and of the arguments. A function the machine computes itself cannot be replaced, and the test is told so |
 | `script:stub(name, answer)` | the same for one script |
+
+### What a prim looks like
+
+`test.prim(link)` has the fields `key`, `name`, `desc`, `pos` and `rot` (from
+the root for a child prim, in the region for the root), `scale`, `text`,
+`text_color`, `text_alpha`, `sides` and `faces`. The faces count **from 0**, in
+SLua too: `faces[0]` is the first one, with `color`, `alpha`, `texture`,
+`repeats`, `offsets`, `rotation`, `fullbright`, `glow`, `shiny` and `bump`.
+Every other parameter goes through `prim:set` and `prim:get`.
+
+```luau
+test.case("the lamp turns red when it is off", function()
+    local lamp = test.load("lamp.luau")
+    lamp:touch()
+    test.equal(test.prim().faces[0].color, vector(1, 0, 0))
+    test.equal(test.prim(2):get({ PRIM_FULLBRIGHT, 0 }), { false })
+end)
+```
+
+- **One state**, whichever function wrote it: `ll.SetColor`, `ll.SetLinkAlpha`,
+  `ll.SetText`, `ll.SetScale`, `ll.SetPrimitiveParams`, `llprim.ParamSetter`...
+- **Kept as in-world**: values are clamped to the limits of Linden Lab's
+  definitions; a color, an alpha and a glow are stored on 8 bits, so 0.5 comes
+  back as 128/255; `ALL_SIDES` reads the mean of a color or of an alpha;
+  physics, phantom and temporary belong to the whole object, and a physical
+  prim keeps its size.
+- **A new prim** is a wooden box of half a metre with six white faces and the
+  default texture, as the viewer of Linden Lab makes it, and an empty white
+  hover text. For a mesh or another shape, say how many faces it has:
+  `test.object().sides = 8`.
+- **A list that is not right** stops the script, with the number of the rule
+  and what it lacks: `rule 1, PRIM_COLOR, lacks its alpha, a number`.
+- **What nobody can know** stops it too, with its name: the light of a prim
+  that nothing lit, `PRIM_ROTATION` written on a child prim (Linden Lab calls
+  it broken), one value for faces that differ. The test gives the answer with
+  `prim:set`.
 
 ## What the world plays by itself
 
@@ -180,7 +219,8 @@ A check that fails says what happened instead: `door.luau did not say
 | Dialogs | shown to the avatar, and refused with the message of the simulator when the text is empty or too long, with more than 12 buttons, or with a label over 24 bytes |
 | Timers | `LLTimers` on the virtual clock, each timer at the time it was set for, and a script gets its timer event once a frame at most (45 frames a second); `llcompat.SetTimerEvent` for ported scripts |
 | Clock | `os.time`, `os.date`, `os.clock` and the `ll` functions read the virtual clock. `ll.Sleep` moves it, and so does a function that makes the script wait: `ll.SetPos` 0.2 second, `ll.InstantMessage` 2, as the definitions say |
-| Objects | name, description, position, rotation and size, which a script changes and reads back; `ll.GetObjectDetails` |
+| Objects | name, description, position, rotation and size, which a script changes and reads back, prim by prim; `ll.GetObjectDetails`, `ll.SetStatus` |
+| Look | color, texture, glow, hover text and the `PRIM_*` parameters of each prim and each face, with the link numbers and the `LINK_*` flags |
 | Avatars | names, group, position and presence, `ll.RequestAgentData` and the other lookups |
 | Scripts of one object | `ll.MessageLinked` by link number, `ll.ResetOtherScript`, `ll.SetScriptState`; `ll.ResetScript` runs the script again, `ll.Die` ends every script of the object. The link number is 0 in an object of one prim |
 | Inventory | counted, named, removed. `ll.GetNotecardLineSync` answers `NAK` for a notecard no script has read yet, unless it was put there with `cached = true` |
@@ -201,7 +241,9 @@ The order of `ll.ListSort` on a list that mixes types is a best guess.
 
 Every other function is recorded and answers a default of its type, `0`, `""`,
 `false`, `NULL_KEY`, until a test says otherwise. There is no physics, no
-appearance (color, texture, prim parameters), no land, no money.
+land, no money, and nothing is drawn: a test reads that a face is red, not
+that it can be seen. Particles, texture animations and media are recorded
+only.
 `test.strict()` turns these defaults into errors.
 
 ## Scripts split in several files

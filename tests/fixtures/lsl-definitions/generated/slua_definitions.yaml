@@ -88,6 +88,12 @@ modules:
 - name: ll
   comment: Second Life functions.
   functions:
+  - name: SetPrimitiveParams
+    parameters:
+    - name: rules
+      type: '{any}'
+      comment: Rules.
+    comment: Sets the look.
   - name: Say
     parameters:
     - name: channel

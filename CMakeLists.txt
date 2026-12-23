@@ -106,6 +106,7 @@ embed(sluaint_examples examples/slua_examples.json)
 embed(sluaint_notes examples/slua_notes.json)
 embed(sluaint_test_computed runner/computed.luau)
 embed(sluaint_test_world runner/world.luau)
+embed(sluaint_test_prims runner/prims.luau)
 embed(sluaint_test_library runner/sluatest.luau)
 
 # --- sluaint ----------------------------------------------------------------
@@ -134,6 +135,7 @@ add_executable(sluaint
     "${generated}/sluaint_notes.cpp"
     "${generated}/sluaint_test_computed.cpp"
     "${generated}/sluaint_test_world.cpp"
+    "${generated}/sluaint_test_prims.cpp"
     "${generated}/sluaint_test_library.cpp"
 )
 target_include_directories(sluaint PRIVATE src)
