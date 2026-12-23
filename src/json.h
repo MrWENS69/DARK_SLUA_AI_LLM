@@ -52,4 +52,7 @@ struct Json
 // Parses a whole document. On failure returns false and says where in `error`.
 bool parseJson(std::string_view text, Json& out, std::string& error);
 
+// The value written back as compact JSON.
+std::string dumpJson(const Json& value);
+
 } // namespace sluaint

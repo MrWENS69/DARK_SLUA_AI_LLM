@@ -238,7 +238,7 @@ class CommandLineTest(BinaryTestCase):
         self.assertIn(re.search(r"^Commit: (\w+)$", definitions, re.M).group(1), out)
         code, out, _ = run("--help")
         self.assertEqual(code, 0)
-        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--no-lint", "--no-rules", "--disable=CODE", "--assert", "--codes", "Exit status"):
+        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--no-lint", "--no-rules", "--disable=CODE", "--assert", "--codes", "--doc NAME", "Exit status"):
             self.assertIn(option, out)
 
     def test_usage_errors(self):
@@ -271,6 +271,99 @@ class CommandLineTest(BinaryTestCase):
             self.assertIn("main.luau:2:21: warning: [W2001]", out)
             self.assertIn("main.luau:3:7: warning: [W2003]", out)
             self.assertNotIn("helper.luau:", out)
+
+
+class DocTest(BinaryTestCase):
+    def test_function_card(self):
+        code, out, err = run("--doc", "ll.GetSubString")
+        self.assertEqual((code, err), (0, ""))
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "ll.GetSubString(src: string, start_index: number, end_index: number): string")
+        self.assertIn("  start_index: number - Starting codepoint index (inclusive). Supports negative indexing.", lines)
+        self.assertIn("  index: start_index, end_index count from 1 (0 is an error, -1 is the last)", lines)
+        self.assertIn("  LSL: llGetSubString", lines)
+        self.assertTrue(lines[-1].startswith("  https://"))
+
+    def test_spellings(self):
+        first = run("--doc", "ll.Say")[1]
+        self.assertTrue(first.startswith("ll.Say(channel: number, msg: string)\n"))
+        for spelling in ("llSay", "Say", "LL.SAY", "ll.say"):
+            self.assertEqual(run("--doc", spelling)[1], first, spelling)
+        self.assertEqual(run("--doc", "LLEvents.on")[1], run("--doc", "LLEvents:on")[1])
+        self.assertTrue(run("--doc", "TRUE")[1].startswith("TRUE (removed from SLua, constant)\n"))
+        self.assertTrue(run("--doc", "true")[1].startswith("true: boolean = true (constant)\n"))
+
+    def test_options_delay_and_deprecation(self):
+        out = run("--doc", "ll.HTTPRequest")[1]
+        self.assertIn("  HttpRequestParams = { accept: {string}?,", out)
+        self.assertNotIn("  list = ", out)
+        out = run("--doc", "ll.Email")[1]
+        self.assertIn("  delay: 20 s, energy: 10\n", out)
+        out = run("--doc", "ll.ListFindList")[1]
+        self.assertIn("  deprecated: use table.find. Prefer dictionaries or single-item searches.\n", out)
+        self.assertIn("  result: an index counted from 1, nil when nothing is found\n", out)
+
+    def test_event_constant_type_and_removed(self):
+        code, out, _ = run("--doc", "touch_start", "PUBLIC_CHANNEL", "HttpRequestParams", "ll.SetTimerEvent", "DetectedEvent")
+        self.assertEqual(code, 0)
+        cards = out.split("\n\n")
+        self.assertEqual(len(cards), 5)
+        self.assertTrue(cards[0].startswith('touch_start (event)\n  LLEvents:on("touch_start", function(events: {DetectedEvent}) end)\n'))
+        self.assertTrue(cards[1].startswith("PUBLIC_CHANNEL: number = 0 (constant)\n"))
+        self.assertTrue(cards[2].startswith("HttpRequestParams (type)\n  HttpRequestParams = { accept:"))
+        self.assertIn("  Instead: use LLTimers:every(seconds, handler) or LLTimers:once(seconds, handler)\n", cards[3])
+        self.assertIn("  Still there for ported scripts: llcompat.SetTimerEvent", cards[3])
+        self.assertIn("  members: index: number,", cards[4])
+
+    def test_prefix(self):
+        code, out, _ = run("--doc", "ll.GetSub")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "ll.GetSub: 1 name\n  ll.GetSubString(src: string, start_index: number, end_index: number): string\n")
+        code, out, _ = run("--doc", "getsub")
+        self.assertEqual(out.splitlines()[1:], ["  ll.GetSubString(src: string, start_index: number, end_index: number): string"])
+        code, out, _ = run("--doc", "PRIM_")
+        lines = out.splitlines()
+        self.assertRegex(lines[0], r"^PRIM_: \d+ names$")
+        self.assertEqual(len(lines), 62)
+        self.assertRegex(lines[-1], r"^  \.\.\. \d+ more, narrow the prefix$")
+        code, out, _ = run("--doc", "lljson.")
+        self.assertIn("  lljson.encode(value: any, options: LLJsonEncodeOptions?): string", out.splitlines())
+
+    def test_nothing_found(self):
+        code, out, _ = run("--doc", "ll.Say", "frobnicate")
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("\nfrobnicate: no function, event, constant or type with that name or prefix\n"))
+
+    def test_json(self):
+        code, out, _ = run("--json", "--doc", "ll.GetSubString", "listen", "nothing_like_it", "PRIM_TEXT")
+        self.assertEqual(code, 1)
+        report = json.loads(out)
+        self.assertEqual(report["source"], "https://github.com/secondlife/lsl-definitions")
+        self.assertRegex(report["commit"], "^[0-9a-f]{40}$")
+        queries = {result["query"]: result for result in report["results"]}
+        function = queries["ll.GetSubString"]["matches"][0]
+        self.assertEqual((function["name"], function["kind"], function["index-args"], function["return"]), ("ll.GetSubString", "function", [1, 2], "string"))
+        self.assertEqual(function["args"][0], ["src", "string", "Source string to slice."])
+        self.assertTrue(queries["ll.GetSubString"]["exact"])
+        self.assertEqual(queries["listen"]["matches"][0]["kind"], "event")
+        self.assertEqual(queries["nothing_like_it"], {"query": "nothing_like_it", "exact": False, "matches": []})
+        self.assertGreater(len(queries["PRIM_TEXT"]["matches"]), 0)
+
+    def test_the_committed_reference_is_the_embedded_one(self):
+        report = json.loads(run("--json", "--doc", "ll.Say")[1])
+        doc = json.loads((ROOT / "definitions" / "slua_doc.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["commit"], doc["commit"])
+        entry = dict(report["results"][0]["matches"][0])
+        self.assertEqual((entry.pop("name"), entry.pop("kind")), ("ll.Say", "function"))
+        self.assertEqual(entry, doc["functions"]["ll.Say"])
+
+    def test_usage(self):
+        code, _, err = run("--doc")
+        self.assertEqual(code, 2)
+        self.assertIn("--doc needs a name", err)
+        code, _, err = run("script.luau", "--doc", "ll.Say")
+        self.assertEqual(code, 2)
+        self.assertIn("--doc takes names only", err)
 
 
 if __name__ == "__main__":

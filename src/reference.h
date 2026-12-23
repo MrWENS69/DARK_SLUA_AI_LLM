@@ -38,4 +38,7 @@ struct Reference
     const Json* function(const std::string& name) const;
 };
 
+// What to write instead of a function SLua removed from ll ("SetTimerEvent"), or null.
+const char* removedHint(const std::string& member);
+
 } // namespace sluaint

@@ -1,5 +1,6 @@
 #include "engine.h"
 
+#include "reference.h"
 #include "rules.h"
 #include "util.h"
 
@@ -46,14 +47,6 @@ namespace
 const char* const kLibraries[] = {
     "ll", "llcompat", "lljson", "llbase64", "llprim", "LLEvents", "LLTimers", "string", "table", "math", "bit32",
     "buffer", "os", "utf8", "vector", "quaternion", "rotation", "coroutine", "debug", "uuid",
-};
-
-// What to write instead of the functions SLua removed from ll (they survive in llcompat).
-const std::pair<const char*, const char*> kRemovedHints[] = {
-    {"SetTimerEvent", "use LLTimers:every(seconds, handler) or LLTimers:once(seconds, handler)"},
-    {"ResetTime", "keep your own start time, from ll.GetTime() or os.clock()"},
-    {"GetAndResetTime", "keep your own start time, from ll.GetTime() or os.clock()"},
-    {"SetMemoryLimit", "an SLua script cannot change its memory limit"},
 };
 
 struct ScriptResolver : Luau::FileResolver
@@ -339,9 +332,8 @@ struct Engine::Impl
     std::string removedMessage(const std::string& member) const
     {
         std::string message = "ll." + member + " was removed from SLua";
-        for (const auto& [name, hint] : kRemovedHints)
-            if (member == name)
-                return message + ": " + hint + " (llcompat." + member + " keeps the LSL behaviour)";
+        if (const char* hint = removedHint(member))
+            return message + ": " + hint + " (llcompat." + member + " keeps the LSL behaviour)";
         return message + ": it only exists as llcompat." + member + ", the LSL compatibility library";
     }
 
