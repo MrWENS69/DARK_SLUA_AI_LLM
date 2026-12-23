@@ -91,6 +91,9 @@ jobs:
         with:
           path: build
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/VERSION.txt', 'CMakeLists.txt', 'cmake/**') }}
+          # a build folder made for another CMakeLists.txt still holds the SLua objects: CMake updates the rest
+          restore-keys: |
+            build-${{ runner.os }}-${{ runner.arch }}-
       - name: Configure
         shell: bash
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DSLUAINT_VERSION=ci-${GITHUB_SHA::7}"
