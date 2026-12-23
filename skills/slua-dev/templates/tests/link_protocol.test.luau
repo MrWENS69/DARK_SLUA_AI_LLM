@@ -7,15 +7,14 @@ end
 test.case("a choice in the menu changes the state of the core, and the user is told", function()
     local core, menu = object()
     menu:touch(test.AVATAR)
-    local channel = menu:calls("Dialog")[1].args[4]
-    menu:hear(channel, "open", test.AVATAR)
+    test.click("open", test.AVATAR)
 
     test.equal(core:calls("MessageLinked")[1].args, { LINK_SET, 200, "The door is open", tostring(test.AVATAR) })
     local told = menu:chat()[1]
     test.equal({ told.to, told.text }, { test.AVATAR, "The door is open" })
 
     menu:touch(test.AVATAR)
-    menu:hear(menu:calls("Dialog")[2].args[4], "status", test.AVATAR)
+    test.click("status", test.AVATAR)
     test.equal(menu:chat()[2].text, "The door is open")
 end)
 

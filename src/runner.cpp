@@ -22,11 +22,14 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <regex>
 
 extern const unsigned char sluaint_test_library[];
 extern const std::size_t sluaint_test_library_size;
 extern const unsigned char sluaint_test_computed[];
 extern const std::size_t sluaint_test_computed_size;
+extern const unsigned char sluaint_test_world[];
+extern const std::size_t sluaint_test_world_size;
 
 namespace sluaint
 {
@@ -35,6 +38,9 @@ namespace
 {
 
 using namespace Luau::Executor;
+
+// Where the virtual clock starts: any time but 0, at which a timer would look unset.
+constexpr double kStart = 1000.0;
 
 // The harness the log lines of the engine go to, while a test file runs.
 Harness* logTarget = nullptr;
@@ -200,6 +206,14 @@ int hostAdvance(lua_State* L)
     return 1;
 }
 
+// host.restart(): the clock is back where it starts, for a case that starts from nothing
+int hostRestart(lua_State* L)
+{
+    virtualClock = kStart;
+    lua_setrandomseed(L, kRandomSeed);
+    return 0;
+}
+
 // host.at(time): the clock moves to that time, never back
 int hostAt(lua_State* L)
 {
@@ -295,6 +309,25 @@ int hostDigest(lua_State* L)
         lua_pushnil(L);
     else
         lua_pushlstring(L, result.data(), result.size());
+    return 1;
+}
+
+// host.matches(pattern, text): whether the regular expression matches somewhere in the text, for
+// ll.LinksetDataFindKeys; false for a pattern that is not one.
+int hostMatches(lua_State* L)
+{
+    size_t length = 0;
+    std::string pattern = luaL_checkstring(L, 1);
+    const char* text = luaL_checklstring(L, 2, &length);
+    bool found = false;
+    try
+    {
+        found = std::regex_search(std::string(text, length), std::regex(pattern));
+    }
+    catch (const std::regex_error&)
+    {
+    }
+    lua_pushboolean(L, found);
     return 1;
 }
 
@@ -409,7 +442,7 @@ FileResult runFile(const std::string& path, const std::string& source, const std
 {
     FileResult result;
     result.path = path;
-    virtualClock = 1000.0; // any start but 0: a timer set at time 0 would look unset
+    virtualClock = kStart;
     resetBridge();
 
     Assets assets{directoryOf(path)};
@@ -466,6 +499,8 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setfield(L, -2, "clock");
     lua_pushcfunction(L, hostAdvance, "advance");
     lua_setfield(L, -2, "advance");
+    lua_pushcfunction(L, hostRestart, "restart");
+    lua_setfield(L, -2, "restart");
     lua_pushcfunction(L, hostAt, "at");
     lua_setfield(L, -2, "at");
     lua_pushcfunction(L, hostWake, "wake");
@@ -480,6 +515,8 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setfield(L, -2, "definitions");
     lua_pushcfunction(L, hostDigest, "digest");
     lua_setfield(L, -2, "digest");
+    lua_pushcfunction(L, hostMatches, "matches");
+    lua_setfield(L, -2, "matches");
     lua_pushcfunction(L, hostPlayed, "played");
     lua_setfield(L, -2, "played");
     lua_pushcfunction(L, hostDictionaries, "dictionaries");
@@ -497,10 +534,13 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setglobal(L, "print");
 
     // the library defines `test` while the globals can still be written, then the test runs sandboxed
-    std::string computed(reinterpret_cast<const char*>(sluaint_test_computed), sluaint_test_computed_size);
-    std::string library(reinterpret_cast<const char*>(sluaint_test_library), sluaint_test_library_size);
     std::string error;
-    if (!runChunk(L, computed, "=sluatest", false, error) || !runChunk(L, library, "=sluatest", false, error))
+    bool ready = true;
+    for (const std::string& part : {std::string(reinterpret_cast<const char*>(sluaint_test_computed), sluaint_test_computed_size),
+             std::string(reinterpret_cast<const char*>(sluaint_test_world), sluaint_test_world_size),
+             std::string(reinterpret_cast<const char*>(sluaint_test_library), sluaint_test_library_size)})
+        ready = ready && runChunk(L, part, "=sluatest", false, error);
+    if (!ready)
         result.error = "the test library failed: " + oneLine(error);
     else
     {

@@ -26,7 +26,8 @@ private project.
 | `src/runner.cpp` | `sluaint --test` and `--run`: embeds the executor and the harness of the SLua sources (one machine per test file), gives them a virtual clock, compiles the scripts a test loads, prints the results. |
 | `src/bridge.cpp`, `hashes.cpp` | What passes between a script and the library that answers it: the indexes of `ll` and of `llcompat`, "not found", tables with named fields, the clock of `os`; the hashes of `ll.ComputeHash` and `ll.HMAC`. |
 | `runner/computed.luau` | The `ll` functions that only compute a result and that the SLua machine leaves to the simulator: strings, lists, JSON, base64, vectors. Embedded in the binary. |
-| `runner/sluatest.luau` | The library of the tests, embedded in the binary: the model of the world that answers the `ll` functions (chat, timers, link messages, notecards, HTTP, permissions, linkset data), the events a test sends, the assertions. Every public function is documented in `wiki/Testing-scripts.md`, which a test checks. |
+| `runner/world.luau` | The model of the world that answers the `ll` functions which act on something or read it: objects, avatars, chat, dialogs, sensors, link messages, inventory, HTTP, permissions, linkset data, clocks, with the limits of the simulator. Embedded in the binary. |
+| `runner/sluatest.luau` | The library of the tests, embedded in the binary: the life of the scripts, the events a test sends, the checks. Every public function is documented in `wiki/Testing-scripts.md`, which a test checks. |
 | `src/report.cpp` | Text and JSON reports, the assertion markers of `-A`. |
 | `sluaint/` | The Python launcher (`launcher.py`) and the version (`_version.py`, read by CMake and by `pyproject.toml`). Standard library only. |
 | `tools/update_definitions.py`, `miniyaml.py` | Refresh `definitions/` from secondlife/lsl-definitions. `miniyaml.py` reads the YAML subset those files use and refuses anything else. |
@@ -137,8 +138,11 @@ split: what the machine does (compiling, events, timers, memory, errors) is
 never re-implemented; what a simulator would answer is in
 `runner/sluatest.luau`, in Luau, where it can be read.
 
-- A function of the world is added to the table `WORLD` of the library, with
-  a test in `tests/runner/` or in the tests of a template. When Linden Lab's
+- A function of the world is added to `world.functions` in
+  `runner/world.luau`, with a test in `tests/runner/simulator.test.luau`. A
+  limit or a message of the simulator is taken from a page of Linden Lab, not
+  from memory; a forced delay is never written there, it comes from the
+  definitions. When Linden Lab's
   definitions say a function answers `true` or `false`, the library must
   answer a boolean, never 0 or 1: 0 is true in Lua.
 - A function that only computes goes in `runner/computed.luau`, counts from 1

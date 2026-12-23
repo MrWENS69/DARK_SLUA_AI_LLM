@@ -169,6 +169,16 @@
       ]
     },
     {
+      "id": "harness-eight-detected",
+      "used-by": ["runner/world.luau: MAX_DETECTED"],
+      "statement": "The harness hands over eight detected records at most with one event, and drops the others.",
+      "file": "Executor/src/Harness.cpp",
+      "contains": [
+        "constexpr size_t kMaxDetected = 8;",
+        "if (list.working.size() >= kMaxDetected)"
+      ]
+    },
+    {
       "id": "harness-copies-the-list-part",
       "used-by": ["src/bridge.cpp: callPlayed"],
       "statement": "Of a table a script passes to an ll function, the harness hands over the list part only: named fields are left out, and lists do not nest.",

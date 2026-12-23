@@ -1,52 +1,37 @@
--- The library of `sluaint --test`: what a simulator does around a script, played for a test.
+-- The library of `sluaint --test`: what a test says, and what happens to the scripts it loads.
 --
 -- A test file is a Luau script. It loads scripts with test.load, sends them events, lets time
 -- pass with test.advance, and checks what they did. The scripts run in Linden Lab's own SLua
 -- machine (the executor and the harness of secondlife/slua): the real compiler, LLEvents,
--- LLTimers and memory limit. This library plays the rest: every ll function is recorded and
--- answered, by a small model of the world (chat, listens, link messages, notecards, HTTP,
--- permissions, linkset data) or by a default of the right type, and a test replaces any answer
--- with test.stub. Time is virtual: test.advance(60) takes no minute.
+-- LLTimers and memory limit. The rest is played: runner/world.luau answers the ll functions that
+-- act on the world or read it, runner/computed.luau the ones that only compute, and a test
+-- replaces any of these answers with test.stub. Time is virtual: test.advance(60) takes no minute.
+
+local world = host.world -- runner/world.luau
+local COMPUTED = host.computed -- runner/computed.luau
 
 local test = {}
 test.results = {}
 
-test.OWNER = uuid("11111111-1111-4111-8111-111111111111")
-test.AVATAR = uuid("22222222-2222-4222-8222-222222222222") -- somebody who is not the owner
-test.OBJECT = uuid("33333333-3333-4333-8333-333333333333")
+test.OWNER = world.OWNER
+test.AVATAR = world.AVATAR -- somebody who is not the owner
+test.OBJECT = world.OBJECT -- the object the scripts are in, unless a test says otherwise
 
 local FRAME = 1 / 45 -- seconds: a simulator runs 45 frames a second, and gives a script its timer event once a frame at most
+local ROUNDS = 10000 -- deliveries of events before the scripts are said to go on for ever
 local PATIENCE = 5 -- seconds of real time a script is given to finish what it is doing
 local LIMIT = 60 -- seconds of real time a test case is given
+local MEMORY = 131072 -- bytes: what a script has, unless a test says otherwise
 
 local RETURNS = host.functions()
 local DEFINITIONS = host.definitions() -- name -> { sleep, computes }
-local COMPUTED = host.computed -- runner/computed.luau: the functions that only compute a result
 local EVENTS = host.events()
 local DEFAULTS = { integer = 0, float = 0, string = "", boolean = false, key = NULL_KEY, vector = vector(0, 0, 0), rotation = quaternion(0, 0, 0, 1) }
-local RESET = "the script reset itself"
 
-local scripts = {} -- the scripts of the running case, in the order they were loaded
 local byHandle = {}
 local stubs = {}
 local calls = {}
-local world
-
-local function fresh()
-    world = {
-        listens = {}, -- { script, handle, channel, name, id, message, active }
-        nextListen = 0,
-        data = {}, -- linkset data: name -> value
-        notecards = {}, -- name -> lines
-        pending = {}, -- events waiting for the next run: { script, event, args }
-        requests = {}, -- HTTP requests the scripts made
-        nextKey = 0,
-        urls = 0,
-    }
-    stubs = {}
-    calls = {}
-end
-fresh()
+local strict = false -- see test.strict
 
 -- An error of the test: it names the line of the test file that led to it, not a line of
 -- this library.
@@ -63,14 +48,12 @@ local function fail(message)
     error(message, 0)
 end
 
-local function newKey()
-    world.nextKey += 1
-    return uuid(string.format("44444444-4444-4444-8444-%012d", world.nextKey))
-end
-
 local function describe(value)
     if type(value) == "string" then
-        return string.format("%q", value)
+        return '"' .. string.gsub(value, '[%c"\\]', function(character)
+            return ({ ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r", ['"'] = '\\"', ["\\"] = "\\\\" })[character]
+                or string.format("\\%d", string.byte(character))
+        end) .. '"'
     elseif type(value) == "table" then
         local parts = {}
         for index, item in ipairs(value) do
@@ -107,10 +90,6 @@ end
 local Script = {}
 Script.__index = Script
 
-local function queue(script, event, ...)
-    table.insert(world.pending, { script = script, event = event, args = table.pack(...) })
-end
-
 -- Hands over what the machine reports: what the scripts printed, and their faults.
 local function collect(events)
     for _, event in events do
@@ -118,11 +97,13 @@ local function collect(events)
         if event.type == "output" and script then
             table.insert(script.printed, event.text)
         elseif event.type == "fault" and script then
-            if string.find(event.text, RESET, 1, true) then
-                script.resets += 1
+            if string.find(event.text, world.RESET, 1, true) then
                 script.restart = true
             elseif event.text == "script died" then
-                script.dead = true
+                script.object.alive = false -- ll.Die takes the object and every script in it
+                for _, other in world.scripts do
+                    other.dead = other.dead or other.object == script.object
+                end
             else
                 -- the machine calls every script lua_script: the error names the script itself
                 local text = string.gsub(event.text, "lua_script:", script.name .. ":")
@@ -132,24 +113,90 @@ local function collect(events)
     end
 end
 
--- Lets every script finish what it has to do, then delivers what the world owes them
--- (a dataserver answer, a link message...), until nothing is left.
+local function over(script)
+    return script.dead or script.fault or script.stopped
+end
+
+-- The fields of a test as the record the machine hands over with an event.
+local FIELDS = {
+    key = "Key", name = "Name", owner = "Owner", pos = "Pos", rot = "Rot", vel = "Vel", link = "LinkNumber",
+    face = "TouchFace", st = "TouchST", uv = "TouchUV", touchpos = "TouchPos", type = "Type", grab = "Grab", rezzer = "Rezzer",
+}
+
+-- An avatar as a test names one: nobody (the owner), a key, an avatar of test.avatar, or fields.
+local function resolve(who)
+    if who == nil then
+        who = test.OWNER
+    end
+    local key = if type(who) == "table" then who.key or test.OWNER else who
+    local known = world.avatarOf(key)
+    local out = { key = key, name = "Other Resident", pos = vector(128, 128, 25), group = NULL_KEY }
+    for _, source in { known or {}, if type(who) == "table" then who else {} } do
+        for name, value in source do
+            out[name] = value
+        end
+    end
+    return out
+end
+
+-- The record of an avatar or of an object ({ object = }), and whether its group is the one of
+-- the object of the script.
+local function record(script, who)
+    if type(who) == "table" and who.object then
+        local object = who.object
+        return {
+            Key = object.key, Name = object.name, Owner = object.owner, Pos = object.pos, Rot = object.rot, Type = PASSIVE, LinkNumber = 0,
+        }, world.groupOf(script, object.group)
+    end
+    local person = resolve(if type(who) == "table" and who.who then who.who else who)
+    local out = { LinkNumber = world.linkOf(script), TouchFace = 0, Type = AGENT }
+    for name, field in FIELDS do
+        if person[name] ~= nil then
+            out[field] = person[name]
+        end
+    end
+    out.Owner = out.Owner or out.Key
+    local group = person.group
+    return out, if type(group) == "boolean" then group else world.groupOf(script, group)
+end
+
+-- Hands an event to a script. Returns whether it has a handler for it.
+local function deliver(script, item)
+    if item.records then
+        -- the machine keeps the records, but hands a group test back as 0 or 1: the definitions
+        -- say true or false, and 0 is true in Lua. The world answers it (see DetectedGroup).
+        local records = {}
+        script.groups = {}
+        for index, who in item.records do
+            records[index], script.groups[index] = record(script, who)
+        end
+        return pcall(script.handle.post, script.handle, item.event, records)
+    end
+    return pcall(script.handle.post, script.handle, item.event, table.unpack(item.args, 1, item.args.n))
+end
+
+-- Lets every script finish what it has to do, then delivers what the world owes them (a
+-- dataserver answer, a link message, something said...), until nothing is left.
 local function settle()
-    for _ = 1, 200 do
+    for _ = 1, ROUNDS do
         local idle, events = sim:run_until_idle(PATIENCE)
         collect(events)
         if not idle then
-            for _, script in scripts do
-                if script.handle.status ~= "idle" and not script.dead and not script.fault then
+            for _, script in world.scripts do
+                if script.handle.status ~= "idle" and not over(script) then
                     fail(`{script.name} is still running after {PATIENCE} seconds: a loop that never ends?`)
                 end
             end
         end
-        for _, script in scripts do
+        local restarted = false
+        for _, script in world.scripts do
             if script.restart then
                 script.restart = false
-                script:_forget()
+                script.fault, script.reported = nil, nil
+                script.resets += 1
+                world.forget(script)
                 script.handle:reset()
+                restarted = true
             elseif script.fault and not script.reported then
                 script.reported = true
                 if not script.expectsFault then
@@ -157,22 +204,16 @@ local function settle()
                 end
             end
         end
-        local pending = world.pending
-        world.pending = {}
-        local posted = false
-        for _, item in pending do
-            if not item.script.dead and not item.script.fault then
-                item.script.handle:post(item.event, table.unpack(item.args, 1, item.args.n))
+        local posted = restarted
+        if not restarted then
+            for _, item in world.take() do
+                if not over(item.script) then
+                    deliver(item.script, item)
+                end
                 posted = true
             end
         end
-        -- a script that was reset has its top-level code to run again; one that failed or died is done
-        local busy = false
-        for _, script in scripts do
-            local status = script.handle.status
-            busy = busy or status == "running" or status == "sleeping"
-        end
-        if not posted and not busy then
+        if not posted and not world.handleRequests() then
             return
         end
     end
@@ -180,7 +221,7 @@ local function settle()
 end
 
 -- Loads a script, named by its path from the test file, and runs its top-level code.
--- options: name (how the script is called in messages), link (its link number, 1 by
+-- options: object (of test.object), name (how the script is called), link (its link number, 1 by
 -- default), memory_limit (bytes), expect_fault (the top-level code is expected to fail).
 function test.load(path, options)
     options = options or {}
@@ -190,48 +231,37 @@ function test.load(path, options)
         fail(tostring(handle))
     end
     local script = setmetatable({
-        handle = handle, name = name, path = path, link = options.link or 1,
-        printed = {}, said = {}, resets = 0, stubs = {}, started = host.clock(),
-        permissions = 0, permissionsKey = NULL_KEY, attached = 0, timer = nil,
+        handle = handle, name = name, path = path, index = #world.scripts + 1,
+        object = options.object or world.objects[1], link = options.link or 1,
+        printed = {}, said = {}, resets = 0, stubs = {}, memoryLimit = options.memory_limit or MEMORY,
         expectsFault = options.expect_fault == true,
     }, Script)
-    table.insert(scripts, script)
     byHandle[handle] = script
+    table.insert(world.scripts, script)
+    world.item(script.object, name, INVENTORY_SCRIPT)
+    world.forget(script)
     settle()
     return script
-end
-
-function Script:_forget()
-    for index = #world.listens, 1, -1 do
-        if world.listens[index].script == self then
-            table.remove(world.listens, index)
-        end
-    end
-    self.timer = nil
-    self.lastTimer = nil
-    host.forget(self.handle)
-    self.permissions = 0
-    self.started = host.clock()
 end
 
 -- Resets the script as the owner would: its variables, listeners and timers are gone, its
 -- top-level code runs again. What is in the linkset data stays.
 function Script:reset()
-    self:_forget()
-    self.handle:reset()
-    self.resets += 1
+    self.restart = true
     settle()
     return self
 end
 
 -- Sends an event as the simulator would: script:post("listen", 0, "Bob", id, "hello").
--- A touch, a collision or a sensor takes a list of records: see script:touch.
+-- A touch, a collision or a sensor takes records: see script:touch and script:detected.
 -- Returns whether the script had a handler for it.
 function Script:post(event, ...)
     if EVENTS[event] == nil then
         fail(`'{event}' is not an event`)
+    elseif over(self) then
+        return false
     end
-    local ok, delivered = pcall(self.handle.post, self.handle, event, ...)
+    local ok, delivered = deliver(self, { event = event, args = table.pack(...) })
     if not ok then
         fail(tostring(delivered))
     end
@@ -239,103 +269,140 @@ function Script:post(event, ...)
     return delivered
 end
 
-local FIELDS = {
-    key = "Key", name = "Name", owner = "Owner", group = "Group", pos = "Pos", rot = "Rot", vel = "Vel", link = "LinkNumber",
-    face = "TouchFace", st = "TouchST", uv = "TouchUV", touchpos = "TouchPos", type = "Type", grab = "Grab", rezzer = "Rezzer",
-}
-
-local function record(who, link)
-    local out = { Key = test.OWNER, LinkNumber = link, TouchFace = 0, Group = false }
-    if typeof(who) == "uuid" or type(who) == "string" then
-        out.Key = who
-    elseif type(who) == "table" then
-        for key, value in who do
-            out[FIELDS[key] or key] = value
-        end
-    end
-    local owner = tostring(out.Key) == tostring(test.OWNER)
-    out.Name = out.Name or (if owner then "Owner Resident" else "Other Resident")
-    out.Owner = out.Owner or out.Key
-    return out
-end
-
 -- An event that carries who did it: script:detected("collision_start", test.AVATAR), or a
 -- table of fields (key, name, group, face, pos, link...), or several of them.
 function Script:detected(event, ...)
     if EVENTS[event] ~= true then
         fail(`'{event}' does not carry detected records`)
+    elseif over(self) then
+        return false
     end
     local records = {}
     for index = 1, math.max(select("#", ...), 1) do
-        records[index] = record((select(index, ...)), self.link)
+        local who = select(index, ...)
+        records[index] = { who = resolve(who) }
     end
-    -- the machine keeps the records, but hands a group test back as 0 or 1: the definitions say
-    -- true or false, and 0 is true in Lua. The answer is given from here (see DetectedGroup).
-    self.groups = {}
-    for index, entry in records do
-        self.groups[index] = entry.Group == true or entry.Group == 1
-        entry.Group = if self.groups[index] then 1 else 0
+    local ok, delivered = deliver(self, { event = event, records = records })
+    if not ok then
+        fail(tostring(delivered))
     end
-    return self:post(event, records)
+    settle()
+    return delivered
 end
 
--- A touch by the owner, by an avatar, or by whoever the fields describe.
+-- The same people through several events in a row. Returns whether one of them was handled.
+local function through(script, events, ...)
+    local handled = false
+    for _, event in events do
+        handled = script:detected(event, ...) or handled
+    end
+    return handled
+end
+
+-- A click by the owner, by an avatar, or by whoever the fields describe: touch_start, touch and
+-- touch_end.
 function Script:touch(...)
-    return self:detected("touch_start", ...)
+    return through(self, { "touch_start", "touch", "touch_end" }, ...)
 end
 
--- Something said on a channel: delivered only if the script listens for it, as in-world.
--- from: the speaker (the owner by default), or { key =, name = }.
-function Script:hear(channel, message, from)
-    local speaker = record(from, self.link)
-    for _, listen in world.listens do
-        if listen.script == self and listen.active and listen.channel == channel
-            and (listen.name == "" or listen.name == speaker.Name)
-            and (listen.anyone or tostring(listen.id) == tostring(speaker.Key))
-            and (listen.message == "" or listen.message == message) then
-            return self:post("listen", channel, speaker.Name, speaker.Key, message)
+-- Somebody runs into the object: collision_start, collision and collision_end.
+function Script:collide(...)
+    return through(self, { "collision_start", "collision", "collision_end" }, ...)
+end
+
+-- An event of the object, for every script in it. Returns whether this one has a handler.
+local function tell(script, event, ...)
+    if over(script) then
+        return false
+    end
+    for _, other in world.scripts do
+        if other ~= script and other.object == script.object then
+            world.queue(other, event, ...)
         end
     end
-    return false
+    return script:post(event, ...)
+end
+
+-- Something said on a channel by an avatar (the owner by default): the script receives it only if
+-- it listens for it, as in-world. Returns whether it did. test.say speaks to every script.
+function Script:hear(channel, message, from)
+    local speaker = resolve(from)
+    if over(self) or not world.hears(self, channel, speaker.name, speaker.key, message) then
+        return false
+    end
+    return self:post("listen", channel, speaker.name, speaker.key, message)
 end
 
 -- The answer to a permission request: everything that was asked for, or the mask given.
 function Script:grant(permissions)
-    self.permissions = permissions or self.requested or 0
-    return self:post("run_time_permissions", self.permissions)
+    return self:post("run_time_permissions", world.grant(self, permissions or self.requested or 0))
 end
 
 -- Worn by an avatar (the owner by default), or taken off with script:detach().
-function Script:attach(avatar, point)
-    self.attached = point or 1
-    return self:post("attach", avatar or test.OWNER)
+function Script:attach(who, point)
+    local avatar = resolve(who)
+    self.object.attached, self.object.wearer, self.object.owner = point or 1, avatar.key, avatar.key
+    return tell(self, "attach", avatar.key)
 end
 
 function Script:detach()
-    self.attached = 0
-    return self:post("attach", NULL_KEY)
+    self.object.attached, self.object.wearer = 0, nil
+    return tell(self, "attach", NULL_KEY)
 end
 
--- A request to the URL the script asked for. Returns the key the script answers to.
-function Script:request(method, body)
-    local id = newKey()
-    self:post("http_request", id, method or "GET", body or "")
-    return id
+-- The object is rezzed again, with a start parameter and a start string: its URLs are lost.
+function Script:rez(parameter, text)
+    self.object.start, self.object.start_string = parameter or 0, text or ""
+    for _, script in world.scripts do
+        if script.object == self.object then
+            world.dropURLs(script)
+        end
+    end
+    return tell(self, "on_rez", self.object.start)
+end
+
+-- Something changed: script:changed(CHANGED_INVENTORY). A new region, or its restart, takes the
+-- URLs of the object away.
+function Script:changed(flags)
+    if bit32.btest(flags, bit32.bor(CHANGED_REGION, CHANGED_REGION_START)) then
+        for _, script in world.scripts do
+            if script.object == self.object then
+                world.dropURLs(script)
+            end
+        end
+    end
+    return tell(self, "changed", flags)
+end
+
+-- An avatar (the owner by default) pays the object.
+function Script:pay(amount, who)
+    return tell(self, "money", resolve(who).key, amount)
+end
+
+-- A request to the URL the script asked for. options: path, query, headers. Returns the key the
+-- script answers to, and its answer: { status, body, content_type }, status nil when it gave none.
+function Script:request(method, body, options)
+    if not self.url then
+        fail(`{self.name} has no URL: it did not ask for one, or it lost it`)
+    end
+    local id, answer = world.receive(self, method or "GET", body or "", options or {})
+    settle()
+    return id, answer
 end
 
 -- The calls the script made to an ll function, oldest first: script:calls("Say")[1].args.
 function Script:calls(name)
     local found = {}
-    name = string.gsub(name, "^ll%.", "")
-    for _, call in calls do
-        if call.script == self and call.name == name then
+    for _, call in test.calls(name) do
+        if call.script == self then
             table.insert(found, call)
         end
     end
     return found
 end
 
--- What the script said, to anyone: { how = "Say", channel = 0, text = "..." }.
+-- What the script said, to anyone: { how = "Say", channel = 0, text = "...", to = key }. What the
+-- simulator shouts about a wrong call is there too, with how = "debug".
 function Script:chat()
     return self.said
 end
@@ -350,235 +417,33 @@ function Script:memory()
     return self.handle:used_memory()
 end
 
--- --- the world the ll functions see ---------------------------------------------------
+-- --- the ll functions -------------------------------------------------------------------------
 
-local function say(how)
-    return function(script, ...)
-        local arguments = { ... }
-        local entry = { how = how }
-        if how == "OwnerSay" then
-            entry.text = arguments[1]
-        elseif how == "RegionSayTo" or how == "InstantMessage" then
-            entry.to = arguments[1]
-            entry.channel = if how == "RegionSayTo" then arguments[2] else nil
-            entry.text = arguments[#arguments]
-        else
-            entry.channel, entry.text = arguments[1], arguments[2]
-        end
-        table.insert(script.said, entry)
-    end
-end
-
-local function linkTarget(target, link, sender)
-    if target == LINK_SET then
-        return true
-    elseif target == LINK_ALL_OTHERS then
-        return link ~= sender
-    elseif target == LINK_ALL_CHILDREN then
-        return link > LINK_ROOT
-    elseif target == LINK_THIS then
-        return link == sender
-    end
-    return link == target
-end
-
--- A line of a notecard, counted from 1 as a script counts them; nil when there is no such notecard.
-local function notecardLine(name, index)
-    local lines = world.notecards[name]
-    if not lines then
+-- What a script gets from a function nobody plays: something of the type it returns.
+local function default(name, returns)
+    if returns == "" then
         return nil
+    elseif DEFINITIONS[name] and DEFINITIONS[name].computes then
+        error(`ll.{name} is not computed by the test library: give its answer with test.stub`, 0)
+    elseif strict then
+        error(`ll.{name} is not played by the test library, and the test is strict: give its answer with test.stub`, 0)
     end
-    if index < 0 then
-        index = #lines + 1 + index
-    end
-    return lines[index] or EOF
+    return if returns == "list" then {} else DEFAULTS[returns]
 end
-
-local function dataNames()
-    local names = {}
-    for name in world.data do
-        table.insert(names, name)
-    end
-    table.sort(names)
-    return names
-end
-
-local function tellData(action, name, value)
-    for _, script in scripts do
-        table.insert(world.pending, { script = script, event = "linkset_data", args = table.pack(action, name, value) })
-    end
-end
-
-local WORLD = {
-    Say = say("Say"), Whisper = say("Whisper"), Shout = say("Shout"), RegionSay = say("RegionSay"), RegionSayTo = say("RegionSayTo"),
-    OwnerSay = say("OwnerSay"), InstantMessage = say("InstantMessage"),
-
-    GetOwner = function() return test.OWNER end,
-    GetCreator = function() return test.OWNER end,
-    GetKey = function() return test.OBJECT end,
-    GetOwnerKey = function() return test.OWNER end,
-    GetObjectName = function() return "Object" end,
-    GetScriptName = function(script) return script.name end,
-    GetRegionName = function() return "Test Region" end,
-    GetLinkNumber = function(script) return script.link end,
-    GetNumberOfPrims = function()
-        local highest = 1
-        for _, script in scripts do
-            highest = math.max(highest, script.link)
-        end
-        return highest
-    end,
-    GetDisplayName = function(_, id) return if tostring(id) == tostring(test.OWNER) then "Owner" else "Other" end,
-    GetUsername = function(_, id) return if tostring(id) == tostring(test.OWNER) then "owner.resident" else "other.resident" end,
-    Key2Name = function(_, id) return if tostring(id) == tostring(test.OWNER) then "Owner Resident" else "Other Resident" end,
-    GetUnixTime = function() return math.floor(host.epoch + host.clock()) end,
-    -- seconds since the script started, or was reset
-    GetTime = function(script) return host.clock() - script.started end,
-
-    DetectedGroup = function(script, index)
-        return script.groups ~= nil and script.groups[index] == true
-    end,
-
-    Sleep = function(_, seconds) host.advance(seconds) end,
-    ResetScript = function() error(RESET, 0) end,
-
-    Listen = function(script, channel, name, id, message)
-        world.nextListen += 1
-        local anyone = tostring(id) == "" or tostring(id) == tostring(NULL_KEY)
-        table.insert(world.listens, { script = script, handle = world.nextListen, channel = channel, name = name, id = id, anyone = anyone, message = message, active = true })
-        return world.nextListen
-    end,
-    ListenRemove = function(_, handle)
-        for index, listen in world.listens do
-            if listen.handle == handle then
-                table.remove(world.listens, index)
-                return
-            end
-        end
-    end,
-    ListenControl = function(_, handle, active)
-        for _, listen in world.listens do
-            if listen.handle == handle then
-                listen.active = active == true or active == 1
-            end
-        end
-    end,
-
-    -- the timer of ported scripts (llcompat.SetTimerEvent): LLTimers asks for its own, see nextTimer
-    SetTimerEvent = function(script, interval)
-        script.timer = if interval > 0 then { interval = interval, due = host.clock() + interval } else nil
-    end,
-
-    MessageLinked = function(sender, target, num, str, id)
-        for _, script in scripts do
-            if linkTarget(target, script.link, sender.link) then
-                queue(script, "link_message", sender.link, num, str, id)
-            end
-        end
-    end,
-
-    RequestPermissions = function(script, agent, permissions)
-        script.requested, script.permissionsKey = permissions, agent
-    end,
-    GetPermissions = function(script) return script.permissions end,
-    GetPermissionsKey = function(script) return script.permissionsKey end,
-    GetAttached = function(script) return script.attached end,
-
-    GetInventoryType = function(_, name)
-        return if world.notecards[name] then INVENTORY_NOTECARD else INVENTORY_NONE
-    end,
-    GetNotecardLine = function(script, name, index)
-        local id = newKey()
-        local line = notecardLine(name, index)
-        if line ~= nil then
-            queue(script, "dataserver", id, line)
-        end
-        return id
-    end,
-    GetNotecardLineSync = function(_, name, index)
-        return notecardLine(name, index) or NAK
-    end,
-    GetNumberOfNotecardLines = function(script, name)
-        local id = newKey()
-        if world.notecards[name] then
-            queue(script, "dataserver", id, tostring(#world.notecards[name]))
-        end
-        return id
-    end,
-
-    HTTPRequest = function(script, url, parameters, body)
-        local id = newKey()
-        table.insert(world.requests, { script = script, id = id, url = url, parameters = parameters, body = body })
-        return id
-    end,
-    RequestURL = function(script)
-        local id = newKey()
-        world.urls += 1
-        script.url = `https://simhost.example/cap/{world.urls}`
-        queue(script, "http_request", id, URL_REQUEST_GRANTED, script.url)
-        return id
-    end,
-    ReleaseURL = function(script) script.url = nil end,
-
-    -- the linkset data: every change is told to the scripts with a linkset_data event
-    LinksetDataWrite = function(_, name, value)
-        if name == "" then
-            return LINKSETDATA_ENOKEY
-        elseif value == "" then
-            if world.data[name] == nil then
-                return LINKSETDATA_NOTFOUND
-            end
-            world.data[name] = nil
-            tellData(LINKSETDATA_DELETE, name, "")
-            return LINKSETDATA_OK
-        elseif world.data[name] == value then
-            return LINKSETDATA_NOUPDATE
-        end
-        world.data[name] = value
-        tellData(LINKSETDATA_UPDATE, name, value)
-        return LINKSETDATA_OK
-    end,
-    LinksetDataRead = function(_, name) return world.data[name] or "" end,
-    LinksetDataDelete = function(_, name)
-        if world.data[name] == nil then
-            return LINKSETDATA_NOTFOUND
-        end
-        world.data[name] = nil
-        tellData(LINKSETDATA_DELETE, name, "")
-        return LINKSETDATA_OK
-    end,
-    LinksetDataReset = function()
-        world.data = {}
-        tellData(LINKSETDATA_RESET, "", "")
-    end,
-    LinksetDataCountKeys = function() return #dataNames() end,
-    LinksetDataListKeys = function(_, first, count)
-        local names = dataNames()
-        if first < 0 then
-            first = #names + 1 + first
-        end
-        local keys = {}
-        for index = math.max(first, 1), if count < 1 then #names else math.min(#names, first + count - 1) do
-            table.insert(keys, names[index])
-        end
-        return keys
-    end,
-}
 
 -- Every call a script makes to an ll function comes here: it is recorded, then answered by the
--- stub of the test, by the world above, or by a default of the type the function returns. The
--- positions count from 1 for ll and for llcompat (src/bridge.cpp).
+-- stub of the test, by the world, or by a default. The positions count from 1 for ll and for
+-- llcompat (src/bridge.cpp). The script then waits as long as the simulator makes it wait.
 local function dispatch(name, returns, handle, ...)
     local script = byHandle[handle]
     if not script then
         error(`ll.{name} was called by a script the test did not load`, 0)
     end
-    local arguments = { ... }
+    local arguments, count = { ... }, select("#", ...)
     -- a table with named fields does not cross by itself: it takes its place back here
     for position, dictionary in host.dictionaries() do
         arguments[position] = dictionary
     end
-    local count = select("#", ...)
     local answer = script.stubs[name]
     if answer == nil then
         answer = stubs[name]
@@ -588,17 +453,20 @@ local function dispatch(name, returns, handle, ...)
     end
     table.insert(calls, { script = script, name = name, args = arguments, time = host.clock() })
     if answer == nil then
-        answer = WORLD[name]
-    end
-    if answer == nil and DEFINITIONS[name] and DEFINITIONS[name].computes then
-        error(`ll.{name} is not computed by the test library: give its answer with test.stub`, 0)
+        answer = world.functions[name]
     end
     local result = answer
     if type(answer) == "function" then
         result = answer(script, table.unpack(arguments, 1, count))
+    elseif answer == nil then
+        result = default(name, returns)
     end
     if result == nil and returns ~= "" then
         result = if returns == "list" then {} else DEFAULTS[returns]
+    end
+    local sleep = DEFINITIONS[name] and DEFINITIONS[name].sleep
+    if sleep then
+        host.advance(sleep)
     end
     return result
 end
@@ -610,7 +478,7 @@ local OWN = { Die = true, GetUsedMemory = true, GetFreeMemory = true }
 local PLAYED = {}
 for name, returns in RETURNS do
     local own = ll[name] ~= nil or OWN[name] or string.sub(name, 1, 8) == "Detected"
-    if WORLD[name] or not own then -- what the world above answers is always asked here
+    if world.functions[name] or not own then -- what the world answers is always asked here
         PLAYED[name] = true
         host.played(name)
         sim:define(name, function(handle, ...)
@@ -643,6 +511,12 @@ function Script:stub(name, answer)
     return self
 end
 
+-- From here to the end of the case, a function that returns something and that neither the
+-- library nor the test answers is an error, not a default.
+function test.strict()
+    strict = true
+end
+
 -- The calls made to an ll function by any script, oldest first.
 function test.calls(name)
     local found = {}
@@ -655,24 +529,124 @@ function test.calls(name)
     return found
 end
 
--- Puts a notecard in the object: test.notecard("config", "a = 1\nb = 2"), or a table of lines.
-function test.notecard(name, content)
-    world.notecards[name] = if type(content) == "table" then content else string.split(content, "\n")
+-- An avatar of the region: test.avatar("Jane Doe", { group = key, pos = vector(130, 128, 25) }).
+-- Fields: key, username, display_name, group, pos, online.
+function test.avatar(name, fields)
+    return world.avatar(name, fields)
 end
 
--- The HTTP requests the scripts made, oldest first: { script, id, url, parameters, body }.
+-- Another object, for test.load(path, { object = ... }): test.object({ name = "Lamp" }). Fields:
+-- key, name, desc, owner, group, pos, rot, scale, prims. Without fields, the object the scripts
+-- are in by default. What it has can be read and changed: object.desc = "debug".
+function test.object(fields)
+    return if fields == nil then world.objects[1] else world.object(fields)
+end
+
+-- The objects, the default one first, with the ones the scripts rezzed.
+function test.objects()
+    return world.objects
+end
+
+-- Puts a notecard in the object: test.notecard("config", "a = 1\nb = 2"), or a table of lines.
+-- options: object, and cached = true for one ll.GetNotecardLineSync reads at once; it answers NAK
+-- for another one, until a script read it with ll.GetNotecardLine.
+function test.notecard(name, content, options)
+    options = options or {}
+    world.item(options.object or world.objects[1], name, INVENTORY_NOTECARD, {
+        lines = if type(content) == "table" then content else string.split(content, "\n"),
+        cached = options.cached == true,
+    })
+end
+
+-- Puts another item in the object: test.item("ball", INVENTORY_OBJECT).
+function test.item(name, kind, options)
+    world.item(options and options.object or world.objects[1], name, kind)
+end
+
+-- An avatar (the owner by default) says something, twenty metres around: every script that
+-- listens for it receives it. Returns how many did.
+function test.say(channel, message, who)
+    local speaker = resolve(who)
+    local count = world.carry(channel, speaker.name, speaker.key, message, { range = 20, from = speaker.pos })
+    settle()
+    return count
+end
+
+-- Everything that was said, by any script, oldest first: see script:chat.
+function test.chat()
+    return world.chat
+end
+
+-- The dialog an avatar (the owner by default) has on the screen, the last one shown, or nil:
+-- { script, to, text, buttons, channel }, textbox = true for one of ll.TextBox.
+function test.dialog(who)
+    local key = tostring(resolve(who).key)
+    for index = #world.dialogs, 1, -1 do
+        local dialog = world.dialogs[index]
+        if tostring(dialog.to) == key and not dialog.closed then
+            return dialog
+        end
+    end
+    return nil
+end
+
+local function reply(who, textbox, text)
+    local avatar = resolve(who)
+    local dialog = test.dialog(who)
+    if not dialog or dialog.textbox ~= textbox then
+        fail(`{avatar.name} has no {if textbox then "text box" else "dialog"} on the screen`)
+    end
+    if not textbox and not table.find(dialog.buttons, text) then
+        fail(`the dialog has no button {describe(text)}, it has {describe(dialog.buttons)}`)
+    end
+    dialog.closed = true
+    local count = world.carry(dialog.channel, avatar.name, avatar.key, text, { range = 20, from = dialog.script.object.pos })
+    settle()
+    return count > 0
+end
+
+-- An avatar (the owner by default) clicks a button of the dialog on the screen, or fills the text
+-- box in. Returns whether a script was still listening.
+function test.click(button, who)
+    return reply(who, false, button)
+end
+
+function test.enter(text, who)
+    return reply(who, true, text)
+end
+
+-- How the requests for permissions are answered from here on: true grants what is asked, false
+-- refuses, a function(agent, permissions) returns the mask. Without it, the test answers with
+-- script:grant.
+function test.permissions(answer)
+    world.answers = answer
+end
+
+-- The HTTP requests the scripts made, oldest first: { script, id, url, method, headers,
+-- mimetype, parameters, body, response }.
 function test.requests()
     return world.requests
 end
 
 -- Answers an HTTP request: test.respond(test.requests()[1], 200, '{"ok":true}').
 function test.respond(request, status, body, metadata)
-    return request.script:post("http_response", request.id, status or 200, metadata or {}, body or "")
+    if request.response then
+        fail(`the request to {request.url} was already answered`)
+    end
+    world.respond(request, status or 200, body or "", metadata)
+    settle()
 end
 
--- What is stored in the linkset data, by name.
-function test.data()
-    return world.data
+-- Answers every HTTP request from here on: function(request) returns the status and the body, or
+-- nothing to leave the request without an answer.
+function test.http(handler)
+    world.handler = handler
+    settle()
+end
+
+-- What is stored in the linkset data, by name, protected entries left out.
+function test.data(object)
+    return (object or world.objects[1]).data
 end
 
 function test.time()
@@ -695,9 +669,6 @@ end
 -- When a script next gets a timer event: for its LLTimers (the machine says when) or for the
 -- timer of a ported script, and no sooner than a frame after the last one.
 local function nextTimer(script)
-    if script.dead or script.fault then
-        return nil
-    end
     local at = host.wake(script.handle)
     if script.timer and (at == nil or script.timer.due < at) then
         at = script.timer.due
@@ -705,31 +676,39 @@ local function nextTimer(script)
     if at and script.lastTimer then
         at = math.max(at, script.lastTimer + FRAME)
     end
-    return at
+    return at or math.huge
 end
 
--- Lets time pass. The clock goes from one timer to the next: each fires at the time it was
--- set for, in order, as it would in-world, and a year takes no longer than its timers. A
+-- Lets time pass. The clock goes from one timer or sensor to the next: each fires at the time it
+-- was set for, in order, as it would in-world, and a year takes no longer than its timers. A
 -- script that waits with ll.Sleep is not woken early.
 function test.advance(seconds)
     local finish = host.clock() + seconds
     while true do
         local due = math.huge
-        for _, script in scripts do
-            due = math.min(due, nextTimer(script) or math.huge)
+        for _, script in world.scripts do
+            if not over(script) then
+                due = math.min(due, nextTimer(script), if script.sensor then script.sensor.due else math.huge)
+            end
         end
         if due > finish then
             break
         end
         local now = host.at(due)
-        for _, script in scripts do
-            if (nextTimer(script) or math.huge) <= now then
-                host.forget(script.handle) -- LLTimers asks again once it has run
-                if script.timer and script.timer.due <= now then
-                    script.timer.due = math.max(script.timer.due + script.timer.interval, now)
+        for _, script in world.scripts do
+            if not over(script) then
+                if nextTimer(script) <= now then
+                    host.forget(script.handle) -- LLTimers asks again once it has run
+                    if script.timer and script.timer.due <= now then
+                        script.timer.due = math.max(script.timer.due + script.timer.interval, now)
+                    end
+                    script.lastTimer = now
+                    world.queue(script, "timer")
                 end
-                script.lastTimer = now
-                script.handle:post("timer")
+                if script.sensor and script.sensor.due <= now then
+                    script.sensor.due = now + script.sensor.rate
+                    world.scan(script, script.sensor)
+                end
             end
         end
         settle()
@@ -761,13 +740,166 @@ function test.fails(action, text)
     return tostring(message)
 end
 
+-- --- what a script did, checked: a failure says what it did instead --------------------------------
+
+local function list(entries, tell)
+    local out = {}
+    for index = math.max(#entries - 9, 1), #entries do
+        table.insert(out, tell(entries[index]))
+    end
+    return if #out == 0 then "nothing" else (if #entries > #out then "... " else "") .. table.concat(out, "; ")
+end
+
+local function line(entry)
+    return `{entry.how}{if entry.channel then ` {entry.channel}` else ""} {describe(entry.text)}`
+end
+
+local function contains(text, wanted, exact)
+    return wanted == nil or text == wanted or (not exact and string.find(text, wanted, 1, true) ~= nil)
+end
+
+local function lineOf(script, text, options)
+    options = options or {}
+    for _, entry in script.said do
+        if contains(entry.text, text, options.exact) and (options.how == nil or entry.how == options.how)
+            and (options.channel == nil or entry.channel == options.channel)
+            and (options.to == nil or same(entry.to, resolve(options.to).key)) then
+            return entry
+        end
+    end
+    return nil
+end
+
+-- The script said something that contains the text. options: channel, to (an avatar), how ("Say",
+-- "OwnerSay"...), exact = true for the whole text. Returns the line.
+function Script:expect_said(text, options)
+    return lineOf(self, text, options) or fail(`{self.name} did not say {describe(text)}; it said {list(self.said, line)}`)
+end
+
+function Script:expect_not_said(text, options)
+    local entry = lineOf(self, text, options)
+    if entry then
+        fail(`{self.name} said {line(entry)}`)
+    end
+end
+
+-- An avatar (options.to, the owner by default) has a dialog of the script on the screen. options:
+-- text (part of its text), buttons. Returns the dialog.
+function Script:expect_dialog(options)
+    options = options or {}
+    local dialog = test.dialog(options.to)
+    if not dialog or dialog.script ~= self then
+        fail(`{resolve(options.to).name} has no dialog of {self.name} on the screen`)
+    end
+    if not contains(dialog.text, options.text) then
+        fail(`the dialog says {describe(dialog.text)}, not {describe(options.text)}`)
+    elseif options.buttons and not same(dialog.buttons, options.buttons) then
+        fail(`the dialog has the buttons {describe(dialog.buttons)}, not {describe(options.buttons)}`)
+    end
+    return dialog
+end
+
+function Script:expect_no_dialog(who)
+    local dialog = test.dialog(who)
+    if dialog and dialog.script == self then
+        fail(`{resolve(who).name} has a dialog on the screen: {describe(dialog.text)}`)
+    end
+end
+
+-- The script called an ll function, with these first arguments if they are given. Returns the call.
+function Script:expect_call(name, ...)
+    local wanted, made = { ... }, self:calls(name)
+    for _, call in made do
+        local good = true
+        for index = 1, #wanted do
+            good = good and same(call.args[index], wanted[index])
+        end
+        if good then
+            return call
+        end
+    end
+    return fail(`{self.name} did not call ll.{name}{if #wanted > 0 then ` with {describe(wanted)}` else ""}; its calls: {list(made, function(call)
+        return describe(call.args)
+    end)}`)
+end
+
+function Script:expect_no_call(name)
+    local call = self:calls(name)[1]
+    if call then
+        fail(`{self.name} called ll.{name} with {describe(call.args)}`)
+    end
+end
+
+-- The script listens, on that channel if it is given.
+function Script:expect_listening(channel)
+    local channels = {}
+    for _, listen in self.listens do
+        if listen.active and (channel == nil or listen.channel == channel) then
+            return
+        end
+        table.insert(channels, tostring(listen.channel))
+    end
+    fail(`{self.name} does not listen{if channel then ` on {channel}` else ""}; it has {if #channels == 0 then "no listener" else "listeners on " .. table.concat(channels, ", ")}`)
+end
+
+function Script:expect_no_listener()
+    if #self.listens > 0 then
+        fail(`{self.name} still has {#self.listens} listener(s), the first on {self.listens[1].channel}`)
+    end
+end
+
+-- The script sent an HTTP request. options: url and body (part of them), method. Returns it.
+function Script:expect_request(options)
+    options = options or {}
+    local made = {}
+    for _, request in world.requests do
+        if request.script == self then
+            if contains(request.url, options.url) and contains(request.body, options.body) and (options.method == nil or options.method == request.method) then
+                return request
+            end
+            table.insert(made, request)
+        end
+    end
+    return fail(`{self.name} did not send such a request; it sent {list(made, function(request)
+        return `{request.method} {request.url} {describe(request.body)}`
+    end)}`)
+end
+
+function Script:expect_no_request()
+    for _, request in world.requests do
+        if request.script == self then
+            fail(`{self.name} sent {request.method} {request.url}`)
+        end
+    end
+end
+
+-- The script sent a link message: script:expect_message({ num = 1, text = "open" }). options: num,
+-- text (part of it), id, link (where to). Returns the arguments.
+function Script:expect_message(options)
+    options = options or {}
+    local made = self:calls("MessageLinked")
+    for _, call in made do
+        local link, num, text, id = table.unpack(call.args)
+        if (options.num == nil or options.num == num) and contains(text, options.text) and (options.link == nil or options.link == link)
+            and (options.id == nil or same(tostring(options.id), tostring(id))) then
+            return call.args
+        end
+    end
+    return fail(`{self.name} did not send such a link message; it sent {list(made, function(call)
+        return describe(call.args)
+    end)}`)
+end
+
+-- --- the cases ----------------------------------------------------------------------------------
+
 local function clear()
-    for _, script in scripts do
+    for _, script in world.scripts do
         host.forget(script.handle)
         pcall(script.handle.remove, script.handle)
     end
-    scripts, byHandle = {}, {}
-    fresh()
+    byHandle, stubs, calls, strict = {}, {}, {}, false
+    host.restart() -- the clock is at the same time at the start of each case
+    world.reset()
 end
 
 -- One test: a name and what it does. Each starts from an empty world, and the others run
@@ -791,7 +923,7 @@ function test.smoke(path)
         print(line)
     end
     for _, entry in script.said do
-        print(`ll.{entry.how}: {entry.text}`)
+        print(if entry.how == "debug" then `error: {entry.text}` else `ll.{entry.how}: {entry.text}`)
     end
     local names, counts = {}, {}
     for _, call in calls do

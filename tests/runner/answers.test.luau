@@ -7,7 +7,7 @@ local function asked(what)
 end
 
 test.case("ll counts from 1 and says nil, llcompat counts from 0 and says -1", function()
-    test.notecard("notes", "first\nsecond")
+    test.notecard("notes", "first\nsecond", { cached = true })
     test.equal(asked("indexes").printed, { "first\tfirst", "adef\tadef", "2\tnil", "1\t-1", "3\tnil\t-1" })
 end)
 

@@ -346,12 +346,14 @@ A script that passes 0 to `ll.GetSubString` fails there with "passed 0 when a
 takes too much memory is stopped by the machine.
 
 What a simulator supplies around the machine is played by a library of
-`sluaint`, [`runner/sluatest.luau`](runner/sluatest.luau): every `ll`
-function is recorded and answered, by a small model of the world (chat and
-listeners, timers, link messages between the scripts of an object, notecards,
-HTTP both ways, permissions and attachments, the linkset data) or by a
-default of the type it returns, and a test replaces any answer with
-`test.stub`. Time is virtual: the clock goes from one timer to the next, so
+`sluaint`, the files of [`runner/`](runner): every `ll` function is recorded
+and answered. A model of the world plays the objects and the avatars around
+the script, what they say and how far it carries, dialogs, sensors, link
+messages, the inventory, rezzing, HTTP both ways, permissions, attachments and
+the linkset data, with the limits and the forced delays of the simulator; the
+functions that compute (strings, lists, JSON, hashes...) give the right
+result; the others answer a default of the type they return, and a test
+replaces any answer with `test.stub`. Time is virtual: the clock goes from one timer to the next, so
 each fires at the time it was set for and a year of hourly timers takes a
 fraction of a second.
 
@@ -364,7 +366,7 @@ nine templates of the skill ship with their tests, in
 passed, 1 when one failed, 2 when nothing could be run.
 
 A passing test says the logic is right. It does not replace a try in-world:
-there is no physics, no inventory but notecards, no other object.
+there is no physics, no appearance, no land and no lag.
 
 ## Building
 
