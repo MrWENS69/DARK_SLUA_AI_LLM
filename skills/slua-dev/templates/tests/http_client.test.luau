@@ -3,6 +3,7 @@ test.case("a touch sends the request, the answer is read", function()
     client:touch(test.AVATAR)
     local request = test.requests()[1]
     test.equal(request.url, "https://example.com/api/visits")
+    test.equal(request.parameters.method, "POST")
     test.equal(lljson.decode(request.body).avatar, tostring(test.AVATAR))
     test.respond(request, 200, '{"count": 7}')
     test.equal(client.printed, { "Visits so far: 7" })

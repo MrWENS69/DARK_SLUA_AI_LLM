@@ -1,5 +1,7 @@
 #include "runner.h"
 
+#include "bridge.h"
+#include "hashes.h"
 #include "reference.h"
 #include "util.h"
 
@@ -23,6 +25,8 @@
 
 extern const unsigned char sluaint_test_library[];
 extern const std::size_t sluaint_test_library_size;
+extern const unsigned char sluaint_test_computed[];
+extern const std::size_t sluaint_test_computed_size;
 
 namespace sluaint
 {
@@ -31,10 +35,6 @@ namespace
 {
 
 using namespace Luau::Executor;
-
-// What the scripts read as time, in seconds. It only moves when a test says so: LLTimers and
-// ll.GetTime read it through the clock provider below.
-double virtualClock = 0.0;
 
 // The harness the log lines of the engine go to, while a test file runs.
 Harness* logTarget = nullptr;
@@ -254,24 +254,47 @@ int hostFunctions(lua_State* L)
     return 1;
 }
 
-// The parameters that count from 1: name without its prefix -> their positions, from 1. The
-// definitions flag them; the simulator refuses 0 for each before the function runs.
-int hostIndexes(lua_State* L)
+// What the definitions say of a function and the library needs: name without its prefix ->
+// {sleep = the seconds the simulator makes the script wait, computes = true when it only
+// computes a result, returns = as in hostFunctions}.
+int hostDefinitions(lua_State* L)
 {
     const Reference& reference = Reference::get();
     lua_newtable(L);
-    for (const auto& [name, positions] : reference.indexArguments)
+    if (!reference.error.empty())
+        return 1;
+    for (const auto& [name, entry] : reference.functions->object)
     {
         if (name.compare(0, 3, "ll.") != 0)
             continue;
-        lua_createtable(L, int(positions.size()), 0);
-        for (size_t index = 0; index < positions.size(); ++index)
+        const Json* sleep = entry.get("sleep");
+        lua_createtable(L, 0, 2);
+        if (sleep && sleep->kind == Json::Kind::Number)
         {
-            lua_pushinteger(L, positions[index] + 1);
-            lua_rawseti(L, -2, int(index) + 1);
+            lua_pushnumber(L, sleep->number);
+            lua_setfield(L, -2, "sleep");
         }
+        lua_pushboolean(L, entry.flag("pure"));
+        lua_setfield(L, -2, "computes");
         lua_setfield(L, -2, name.c_str() + 3);
     }
+    return 1;
+}
+
+// host.digest(algorithm, data) and host.digest(algorithm, data, key): raw bytes, nil for an
+// algorithm that is not known
+int hostDigest(lua_State* L)
+{
+    size_t length = 0, keyLength = 0;
+    std::string algorithm = luaL_checkstring(L, 1);
+    const char* data = luaL_checklstring(L, 2, &length);
+    const char* key = luaL_optlstring(L, 3, nullptr, &keyLength);
+    std::string message(data, length);
+    std::string result = key ? keyedDigest(algorithm, std::string(key, keyLength), message) : digest(algorithm, message);
+    if (result.empty())
+        lua_pushnil(L);
+    else
+        lua_pushlstring(L, result.data(), result.size());
     return 1;
 }
 
@@ -387,10 +410,13 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     FileResult result;
     result.path = path;
     virtualClock = 1000.0; // any start but 0: a timer set at time 0 would look unset
+    resetBridge();
 
     Assets assets{directoryOf(path)};
     HarnessOptions options;
     options.callbacks.clockProvider = scriptClock;
+    options.callbacks.performanceClockProvider = scriptClock; // os.clock
+    options.callbacks.populateEnvironment = prepareScripts;
     options.callbacks.interruptInstallPolicy = InterruptInstallPolicy::Resident; // no thread, no signal
     options.assetProvider = provideAsset;
     options.assetContext = &assets;
@@ -412,6 +438,7 @@ FileResult runFile(const std::string& path, const std::string& source, const std
         lua_call(L, 0, 0);
     }
     luaSL_set_constant_globals(L);
+    lua_setrandomseed(L, kRandomSeed);
     deadline = 0;
     lua_callbacks(L)->interrupt = interruptTest;
 
@@ -449,8 +476,16 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setfield(L, -2, "functions");
     lua_pushcfunction(L, hostEvents, "events");
     lua_setfield(L, -2, "events");
-    lua_pushcfunction(L, hostIndexes, "indexes");
-    lua_setfield(L, -2, "indexes");
+    lua_pushcfunction(L, hostDefinitions, "definitions");
+    lua_setfield(L, -2, "definitions");
+    lua_pushcfunction(L, hostDigest, "digest");
+    lua_setfield(L, -2, "digest");
+    lua_pushcfunction(L, hostPlayed, "played");
+    lua_setfield(L, -2, "played");
+    lua_pushcfunction(L, hostDictionaries, "dictionaries");
+    lua_setfield(L, -2, "dictionaries");
+    lua_pushnumber(L, kEpoch);
+    lua_setfield(L, -2, "epoch");
     lua_pushcfunction(L, hostLimit, "limit");
     lua_setfield(L, -2, "limit");
     lua_pushstring(L, path.c_str());
@@ -462,9 +497,10 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setglobal(L, "print");
 
     // the library defines `test` while the globals can still be written, then the test runs sandboxed
+    std::string computed(reinterpret_cast<const char*>(sluaint_test_computed), sluaint_test_computed_size);
     std::string library(reinterpret_cast<const char*>(sluaint_test_library), sluaint_test_library_size);
     std::string error;
-    if (!runChunk(L, library, "=sluatest", false, error))
+    if (!runChunk(L, computed, "=sluatest", false, error) || !runChunk(L, library, "=sluatest", false, error))
         result.error = "the test library failed: " + oneLine(error);
     else
     {

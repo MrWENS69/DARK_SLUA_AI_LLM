@@ -158,6 +158,27 @@
       ]
     },
     {
+      "id": "harness-calls-the-host-last",
+      "used-by": ["src/bridge.cpp: prepareScripts"],
+      "statement": "The harness puts its functions in ll and llcompat, then calls the host: what the host replaces there is what the scripts see.",
+      "file": "Executor/src/Harness.cpp",
+      "contains": [
+        "const LLTable tables[] = {{\"ll\", is_lsl}, {\"llcompat\", true}};",
+        "lua_pushcclosure(L, defined ? ll_trampoline : ll_detected, short_name, 2);",
+        "mHostPopulate(environment, L);"
+      ]
+    },
+    {
+      "id": "harness-copies-the-list-part",
+      "used-by": ["src/bridge.cpp: callPlayed"],
+      "statement": "Of a table a script passes to an ll function, the harness hands over the list part only: named fields are left out, and lists do not nest.",
+      "file": "Executor/src/Harness.cpp",
+      "contains": [
+        "error = \"lists cannot nest\";",
+        "HarnessValue::List list(lua_objlen(L, idx));"
+      ]
+    },
+    {
       "id": "script-timer-callback",
       "used-by": ["src/runner.cpp: timerRequested"],
       "statement": "A script copies the function LLTimers asks its timer event with from the callbacks of its provisioner when it is created.",

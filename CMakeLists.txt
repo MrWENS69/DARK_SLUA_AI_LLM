@@ -104,6 +104,7 @@ embed(sluaint_definitions_newsolver definitions/secondlife_newsolver.d.luau)
 embed(sluaint_reference definitions/slua_doc.json)
 embed(sluaint_examples examples/slua_examples.json)
 embed(sluaint_notes examples/slua_notes.json)
+embed(sluaint_test_computed runner/computed.luau)
 embed(sluaint_test_library runner/sluatest.luau)
 
 # --- sluaint ----------------------------------------------------------------
@@ -120,6 +121,8 @@ add_executable(sluaint
     src/reference.cpp
     src/report.cpp
     src/rules.cpp
+    src/bridge.cpp
+    src/hashes.cpp
     src/runner.cpp
     src/util.cpp
     "${generated}/sluaint_definitions.cpp"
@@ -127,6 +130,7 @@ add_executable(sluaint
     "${generated}/sluaint_reference.cpp"
     "${generated}/sluaint_examples.cpp"
     "${generated}/sluaint_notes.cpp"
+    "${generated}/sluaint_test_computed.cpp"
     "${generated}/sluaint_test_library.cpp"
 )
 target_include_directories(sluaint PRIVATE src)
