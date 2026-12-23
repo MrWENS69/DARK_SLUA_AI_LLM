@@ -353,6 +353,10 @@ esac
         self.assertEqual((code, started), (0, []))
         self.assertIn("::warning::release run 11 failed, and not for lack of a machine: Build win64\n", out)
 
+    def test_a_run_somebody_cancelled_is_not_asked_for(self):
+        script = (ROOT / ".github" / "retry-release.sh").read_text(encoding="utf-8")
+        self.assertIn("""--jq '.workflow_runs[] | select(.conclusion == "failure") | """, script)
+
     def test_it_gives_up_before_github_does(self):
         self.answer(runs="11 45\n", jobs_11="5 Build macos-arm64\n", why_5=self.NO_MACHINE)
         code, out, started = self.retry()

@@ -9,6 +9,7 @@
 # kept.
 #
 # A run with one job that failed for another reason is a real failure: it is named and left alone.
+# A run that somebody cancelled is over: GitHub ends one that found no machine as a failure.
 #
 # Environment: GH_TOKEN, GH_REPO (owner/name), SINCE (the runs created before that date are over),
 # MOST (attempts of one run before giving up, 45 by default: GitHub refuses the 51st).
@@ -16,7 +17,7 @@ set -e
 since="${SINCE:?the date from which the runs are looked at}"
 most="${MOST:-45}"
 runs=$(gh api "repos/$GH_REPO/actions/workflows/release.yml/runs?status=completed&created=>=$since&per_page=50" \
-  --jq '.workflow_runs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "\(.id) \(.run_attempt)"')
+  --jq '.workflow_runs[] | select(.conclusion == "failure") | "\(.id) \(.run_attempt)"')
 if [ -z "$runs" ]; then
   echo "no release stopped since $since"
   exit 0
