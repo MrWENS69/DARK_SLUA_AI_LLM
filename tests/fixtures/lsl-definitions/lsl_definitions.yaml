@@ -108,6 +108,7 @@ functions:
         tooltip: Destination.
         type: string
     energy: 10.0
+    mono-sleep: 0.0
     requires-permission:
     - PERMISSION_DEBIT
     return: void

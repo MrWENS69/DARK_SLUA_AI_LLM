@@ -471,6 +471,7 @@ class DefinitionsDirectoryTest(BinaryTestCase):
         code, text, err = run(option, "--doc", "ll.Say")
         self.assertEqual(code, 0, err)
         self.assertIn("ll.Say(channel: number, msg: string)", text)
+        self.assertIn("  delay: 20 s in LSL, 0 s in LSL compiled to Mono (not known for SLua), energy: 10\n", run(option, "--doc", "ll.Email")[1])
         self.assertIn("0123456789abcdef0123456789abcdef01234567 (from ", run(option, "-V")[1])
         hello = pathlib.Path(self.tmp.name) / "hello.luau"
         hello.write_bytes(b"--!strict\nll.Say(0, \"hello\")\n")

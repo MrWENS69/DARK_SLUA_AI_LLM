@@ -162,7 +162,11 @@ std::string card(const Reference& reference, const Entry& entry)
         if (data.flag("index-return"))
             out += "  result: an index counted from 1, nil when nothing is found\n";
         std::string facts;
-        if (const Json* sleep = data.get("sleep"))
+        const Json* sleep = data.get("sleep");
+        // two delays where Linden Lab gives two: which one SLua applies is not said
+        if (const Json* mono = data.get("mono-sleep"))
+            facts += "delay: " + number(sleep ? sleep->number : 0) + " s in LSL, " + number(mono->number) + " s in LSL compiled to Mono (not known for SLua)";
+        else if (sleep)
             facts += "delay: " + number(sleep->number) + " s";
         if (const Json* energy = data.get("energy"))
             facts += std::string(facts.empty() ? "" : ", ") + "energy: " + number(energy->number);
