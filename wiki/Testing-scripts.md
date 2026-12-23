@@ -167,7 +167,7 @@ A check that fails says what happened instead: `door.luau did not say
 | `test.avatar(name, fields)` | somebody in the region: `test.avatar("Jane Doe", { pos = vector(130, 128, 25) })`. Fields: `key`, `username`, `display_name`, `group`, `pos`, `online` |
 | `test.object(fields)` | another object, for `test.load`. Fields: `key`, `name`, `desc`, `owner`, `group`, `pos`, `rot`, `scale`, `prims`. Without fields, the object the scripts are in by default: `test.object().desc = "debug"` |
 | `test.objects()` | every object, with the ones the scripts rezzed |
-| `test.prim(link, object)` | a prim of an object: what it looks like, read and changed. The root of the default object without arguments; a prim that was not there is added. Fields: see below |
+| `test.prim(link, object)` | a prim of an object: what it looks like, read and changed. The root of the default object without arguments. The object must have that many prims: `test.object().prims = 2`. Fields: see below |
 | `prim:set(rules)` | writes parameters, with the lists of `ll.SetLinkPrimitiveParamsFast`: `test.prim(2):set({ PRIM_GLOW, 0, 0.5 })` |
 | `prim:get(params)` | reads parameters, as `ll.GetLinkPrimitiveParams` does: `test.prim(2):get({ PRIM_POINT_LIGHT })` |
 | `test.notecard(name, content, options)` | puts a notecard in the object: text, or a table of lines. Options: `object`, `cached` |
@@ -186,6 +186,7 @@ Every other parameter goes through `prim:set` and `prim:get`.
 
 ```luau
 test.case("the lamp turns red when it is off", function()
+    test.object().prims = 2
     local lamp = test.load("lamp.luau")
     lamp:touch()
     test.equal(test.prim().faces[0].color, vector(1, 0, 0))
