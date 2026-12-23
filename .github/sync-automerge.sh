@@ -96,6 +96,6 @@ if ! gh pr merge "$number" --rebase; then
 fi
 echo "merged #$number"
 # a merge made with the token of a workflow starts no workflow: start what a push to the default branch starts
-for workflow in release.yml ci.yml macos.yml wiki.yml prune-branches.yml; do
+for workflow in release.yml ci.yml wiki.yml prune-branches.yml; do
   gh workflow run "$workflow" --ref "$base" || echo "::warning::could not start $workflow on $base"
 done
