@@ -86,6 +86,12 @@ not hand over a script you have not linted.
   `DetectedEvent`**, not a count: `#events` is the count,
   `events[1]:getKey()` the first toucher. Do not keep a `DetectedEvent` after
   the handler returns: copy the values you need. (`W4007`)
+- **Register handlers once, at the top level.** `LLEvents:on` and
+  `LLTimers:every` add, they never replace: inside a handler they pile up, one
+  more at each event. A timer that a handler starts is kept and stopped
+  before the next one. (`W4010`)
+- **A link message to `LINK_THIS` or `LINK_SET` comes back** to the script that
+  sent it: test it before answering. (`W4011`)
 - **Timers are `LLTimers`**: `LLTimers:every(seconds, handler)`,
   `LLTimers:once(seconds, handler)`, `LLTimers:off(handler)`. `ll.SetTimerEvent`
   does not exist. (`E1103`)
@@ -102,6 +108,11 @@ not hand over a script you have not linted.
   new fields. (`E1108`)
 - **A dictionary of options is read option by option**: a misspelt key in the
   options of `ll.HTTPRequest` is ignored without an error. (`W4002`)
+- **A list of flags and values follows an order**: `PRIM_COLOR, face, color,
+  alpha`. `sluaint --doc PRIM_COLOR` gives it; a missing value shifts all the
+  rest. (`W4008`)
+- **Faces are the exception to counting from 1**: they go from 0 to
+  `ll.GetNumberOfSides() - 1`. (`W4009`)
 - **Define before use at the top level.** Top-level code runs in order: a
   global or a function read above the line that defines it is `nil`. Prefer
   `local function`, declared above its first use. (`E1105`)

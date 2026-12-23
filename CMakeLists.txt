@@ -122,6 +122,7 @@ add_executable(sluaint
     src/json.cpp
     src/reference.cpp
     src/report.cpp
+    src/rulelists.cpp
     src/rules.cpp
     src/modules.cpp
     src/bridge.cpp

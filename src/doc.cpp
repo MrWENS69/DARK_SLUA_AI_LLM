@@ -3,6 +3,7 @@
 #include "examples.h"
 
 #include "reference.h"
+#include "rulelists.h"
 #include "util.h"
 
 #include <algorithm>
@@ -209,6 +210,8 @@ std::string card(const Reference& reference, const Entry& entry)
         out += data.flag("property") ? " (property)\n" : " (constant)\n";
         if (!data.text("tooltip").empty())
             out += "  " + data.text("tooltip") + "\n";
+        if (const Json* rule = data.get("rule"))
+            out += "  followed in a list by " + ruleShape(*rule) + "\n";
         out += deprecation(data);
     }
     else if (kind == "type")

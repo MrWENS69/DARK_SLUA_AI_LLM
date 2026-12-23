@@ -3,7 +3,7 @@
 #include "definitions.h"
 
 #include <cctype>
-
+#include <cstring>
 
 namespace sluaint
 {
@@ -135,6 +135,12 @@ const Reference& Reference::get()
                 reference.indexResults.insert(name);
             if (name.compare(0, 3, "ll.") != 0 && name.compare(0, 9, "llcompat.") != 0)
                 continue;
+            for (const char* use : {"writes", "reads"})
+            {
+                const Json* list = entry.get(use);
+                if (list && list->array.size() == 2)
+                    reference.ruleLists[name] = {int(list->array[0].number), list->array[1].string, strcmp(use, "reads") == 0};
+            }
             const Json* args = entry.get("args");
             if (!args)
                 continue;
@@ -143,6 +149,8 @@ const Reference& Reference::get()
                 const Json& arg = args->array[i];
                 if (arg.array.size() < 2)
                     continue;
+                if (arg.array[0].string == "face")
+                    reference.faceArguments[name].push_back(int(i));
                 std::string alias = optionType(arg.array[1].string);
                 const Json* type = alias.empty() ? nullptr : reference.types->get(alias);
                 if (!type)

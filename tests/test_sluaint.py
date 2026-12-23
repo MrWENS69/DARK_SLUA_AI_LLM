@@ -546,6 +546,10 @@ class DocExamplesTest(BinaryTestCase):
         self.assertNotIn("examples", plain["results"][0]["matches"][0])
         self.assertNotIn("notes", plain["results"][0]["matches"][0])
 
+    def test_what_follows_a_flag(self):
+        self.assertIn("\n  followed in a list by face: number, color: vector, alpha: number (0 to 1)\n", run("--doc", "PRIM_COLOR")[1])
+        self.assertNotIn("followed in a list", run("--doc", "ALL_SIDES")[1])
+
     def test_the_options_go_with_doc(self):
         for option in ("--examples", "--notes"):
             code, out, err = run(option, "tests/scripts")

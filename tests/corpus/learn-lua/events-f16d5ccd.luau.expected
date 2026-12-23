@@ -1,1 +1,2 @@
-1 file(s), 0 error(s), 0 warning(s)
+tests/corpus/learn-lua/events-f16d5ccd.luau:3:5: warning: [W4010] each 'touch_start' adds one more handler for 'touch_start', and nothing can remove it: register it once, outside of this handler
+1 file(s), 0 error(s), 1 warning(s)

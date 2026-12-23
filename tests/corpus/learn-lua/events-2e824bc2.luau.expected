@@ -1,1 +1,2 @@
-1 file(s), 0 error(s), 0 warning(s)
+tests/corpus/learn-lua/events-2e824bc2.luau:3:5: warning: [W4011] LINK_THIS includes this script: its own message calls this handler again, without end. Test the message before answering it, or send to LINK_ALL_OTHERS, the other prims
+1 file(s), 0 error(s), 1 warning(s)

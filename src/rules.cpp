@@ -1,7 +1,9 @@
 #include "rules.h"
 
+#include "ast.h"
 #include "bytecode.h"
 #include "reference.h"
+#include "rulelists.h"
 #include "util.h"
 
 #include "Luau/Ast.h"
@@ -19,6 +21,66 @@
 
 namespace sluaint
 {
+
+Luau::AstExpr* unwrap(Luau::AstExpr* expr)
+{
+    while (expr)
+    {
+        if (Luau::AstExprGroup* group = expr->as<Luau::AstExprGroup>())
+            expr = group->expr;
+        else if (Luau::AstExprTypeAssertion* assertion = expr->as<Luau::AstExprTypeAssertion>())
+            expr = assertion->expr;
+        else
+            break;
+    }
+    return expr;
+}
+
+// `library.member` (or `library:member`) on a global: the library, or null.
+const char* globalMember(Luau::AstExpr* expr, const char*& member, char* op)
+{
+    Luau::AstExprIndexName* index = expr ? expr->as<Luau::AstExprIndexName>() : nullptr;
+    if (!index)
+        return nullptr;
+    Luau::AstExprGlobal* global = index->expr->as<Luau::AstExprGlobal>();
+    if (!global)
+        return nullptr;
+    member = index->index.value;
+    if (op)
+        *op = index->op;
+    return global->name.value;
+}
+
+ValueKind valueKind(Luau::TypeId type)
+{
+    type = Luau::follow(type);
+    if (const Luau::PrimitiveType* primitive = Luau::get<Luau::PrimitiveType>(type))
+    {
+        if (primitive->type == Luau::PrimitiveType::Number)
+            return ValueKind::Number;
+        if (primitive->type == Luau::PrimitiveType::String)
+            return ValueKind::String;
+        if (primitive->type == Luau::PrimitiveType::Boolean)
+            return ValueKind::Boolean;
+    }
+    else if (const Luau::SingletonType* singleton = Luau::get<Luau::SingletonType>(type))
+    {
+        if (Luau::get<Luau::StringSingleton>(singleton))
+            return ValueKind::String;
+        if (Luau::get<Luau::BooleanSingleton>(singleton))
+            return ValueKind::Boolean;
+    }
+    else if (const Luau::ExternType* object = Luau::get<Luau::ExternType>(type))
+    {
+        if (object->name == "uuid")
+            return ValueKind::Uuid;
+        if (object->name == "vector")
+            return ValueKind::Vector;
+        if (object->name == "quaternion")
+            return ValueKind::Quaternion;
+    }
+    return ValueKind::Unknown;
+}
 
 namespace
 {
@@ -47,35 +109,6 @@ const Request kRequests[] = {
     {"SetTimerEvent", {"timer", nullptr}}, // llcompat only: ll has LLTimers instead
 };
 
-Luau::AstExpr* unwrap(Luau::AstExpr* expr)
-{
-    while (expr)
-    {
-        if (Luau::AstExprGroup* group = expr->as<Luau::AstExprGroup>())
-            expr = group->expr;
-        else if (Luau::AstExprTypeAssertion* assertion = expr->as<Luau::AstExprTypeAssertion>())
-            expr = assertion->expr;
-        else
-            break;
-    }
-    return expr;
-}
-
-// `library.member` (or `library:member`) on a global: the library, or null.
-const char* globalMember(Luau::AstExpr* expr, const char*& member, char* op = nullptr)
-{
-    Luau::AstExprIndexName* index = expr ? expr->as<Luau::AstExprIndexName>() : nullptr;
-    if (!index)
-        return nullptr;
-    Luau::AstExprGlobal* global = index->expr->as<Luau::AstExprGlobal>();
-    if (!global)
-        return nullptr;
-    member = index->index.value;
-    if (op)
-        *op = index->op;
-    return global->name.value;
-}
-
 std::string literal(Luau::AstExpr* expr, bool& isLiteral)
 {
     Luau::AstExprConstantString* text = expr ? unwrap(expr)->as<Luau::AstExprConstantString>() : nullptr;
@@ -90,43 +123,6 @@ bool isLibraryTable(const char* name)
     static const std::set<std::string> tables = {"_G", "bit32", "buffer", "coroutine", "debug", "ll", "llbase64", "llcompat", "lljson", "llprim",
         "math", "os", "quaternion", "rotation", "string", "table", "utf8", "uuid", "vector"};
     return tables.count(name) != 0;
-}
-
-enum class Truthy
-{
-    Unknown,
-    Number,
-    String,
-    Uuid,
-    Vector,
-    Quaternion,
-};
-
-Truthy alwaysTruthy(Luau::TypeId type)
-{
-    type = Luau::follow(type);
-    if (const Luau::PrimitiveType* primitive = Luau::get<Luau::PrimitiveType>(type))
-    {
-        if (primitive->type == Luau::PrimitiveType::Number)
-            return Truthy::Number;
-        if (primitive->type == Luau::PrimitiveType::String)
-            return Truthy::String;
-    }
-    else if (const Luau::SingletonType* singleton = Luau::get<Luau::SingletonType>(type))
-    {
-        if (Luau::get<Luau::StringSingleton>(singleton))
-            return Truthy::String;
-    }
-    else if (const Luau::ExternType* object = Luau::get<Luau::ExternType>(type))
-    {
-        if (object->name == "uuid")
-            return Truthy::Uuid;
-        if (object->name == "vector")
-            return Truthy::Vector;
-        if (object->name == "quaternion")
-            return Truthy::Quaternion;
-    }
-    return Truthy::Unknown;
 }
 
 bool isArrayType(Luau::TypeId type)
@@ -151,8 +147,14 @@ struct Rules : Luau::AstVisitor
     std::vector<const Luau::AstExprGlobal*> eventsUses;               // every use of the global LLEvents
     std::map<std::string, std::pair<std::string, Luau::Location>> requests; // event key -> (function, first call)
 
+    // handlers added by a handler, reported when the script removes none (see piles)
+    std::vector<std::pair<Luau::Location, std::string>> piles;
+    bool removesHandlers = false;
+
     // arrays
     std::unordered_set<const Luau::AstLocal*> arrays; // locals that hold an array for sure
+    std::unordered_set<const Luau::AstLocal*> reassigned;
+    InitialValues initial;
 
     Rules(const RuleContext& context, std::vector<Diagnostic>& out)
         : context(context)
@@ -267,12 +269,89 @@ struct Rules : Luau::AstVisitor
         }
     }
 
+    // Whether a statement may leave the function before what follows it.
+    static bool mayReturn(Luau::AstStat* statement)
+    {
+        struct Returns : Luau::AstVisitor
+        {
+            bool found = false;
+            bool visit(Luau::AstStatReturn*) override
+            {
+                found = true;
+                return false;
+            }
+            bool visit(Luau::AstExprFunction*) override
+            {
+                return false;
+            }
+        } returns;
+        statement->visit(&returns);
+        return returns.found;
+    }
+
+    // What a handler does every time it is called: the calls that are statements of its body, up to
+    // the first statement that may return.
+    //
+    // W4010. LLEvents:on and LLTimers:every add to the end of a list, whatever it holds already
+    // (llevents_on, VM/src/lllevents.cpp; lltimers_on, VM/src/llltimers.cpp), and only the function
+    // itself removes it. A function written on the spot whose value is not kept is there for good.
+    // Linden Lab's guides list both among the common pitfalls.
+    //
+    // W4011. LINK_THIS and LINK_SET include the script that sends: "This causes an infinite loop with
+    // link_message" (Linden Lab's guide of the events).
+    void checkEveryTime(const std::string& event, Luau::AstExpr* handler)
+    {
+        // answers that a script asks for, often once
+        static const std::set<std::string> answers = {"dataserver", "http_response", "run_time_permissions", "experience_permissions",
+            "experience_permissions_denied"};
+        Luau::AstExprFunction* function = handler ? unwrap(handler)->as<Luau::AstExprFunction>() : nullptr;
+        if (!function)
+            return;
+        for (Luau::AstStat* statement : function->body->body)
+        {
+            if (mayReturn(statement))
+                return;
+            Luau::AstStatExpr* expression = statement->as<Luau::AstStatExpr>();
+            Luau::AstExprCall* call = expression ? expression->expr->as<Luau::AstExprCall>() : nullptr;
+            const char* member = nullptr;
+            char op = '.';
+            const char* library = call ? globalMember(call->func, member, &op) : nullptr;
+            if (!library)
+                continue;
+            std::string each = event == "timer" ? std::string("each tick of this timer") : "each '" + event + "'";
+            bool adds = strcmp(library, "LLEvents") == 0 && strcmp(member, "on") == 0, starts = strcmp(library, "LLTimers") == 0 && strcmp(member, "every") == 0;
+            if (op == ':' && (adds || starts) && !answers.count(event) && call->args.size == 2 && unwrap(call->args.data[1])->is<Luau::AstExprFunction>())
+            {
+                bool isLiteral = false;
+                std::string name = literal(call->args.data[0], isLiteral);
+                piles.push_back(
+                    {call->location, adds ? each + " adds one more handler" + (isLiteral ? " for '" + name + "'" : std::string()) +
+                                                ", and nothing can remove it: register it once, outside of this handler"
+                                          : each + " starts one more timer, and nothing can stop it: keep it, timer = LLTimers:every(...), and call "
+                                                   "LLTimers:off(timer) before the next one"}
+                );
+            }
+            bool isLibrary = strcmp(library, "ll") == 0 || strcmp(library, "llcompat") == 0;
+            if (event == "link_message" && op == '.' && isLibrary && strcmp(member, "MessageLinked") == 0 && call->args.size > 0)
+            {
+                Luau::AstExprGlobal* target = unwrap(call->args.data[0])->as<Luau::AstExprGlobal>();
+                if (target && (target->name == "LINK_THIS" || target->name == "LINK_SET"))
+                    report(
+                        "W4011", call->location,
+                        std::string(target->name.value) + " includes this script: its own message calls this handler again, without end. Test the message "
+                                                          "before answering it, or send to LINK_ALL_OTHERS, the other prims"
+                    );
+            }
+        }
+    }
+
     void registered(const std::string& event, const Luau::Location& nameLocation, Luau::AstExpr* handler)
     {
         if (knownEvent(event, nameLocation))
         {
             handled.insert(event);
             checkDetectedParameter(event, handler);
+            checkEveryTime(event, handler);
         }
     }
 
@@ -292,6 +371,14 @@ struct Rules : Luau::AstVisitor
         const char* library = globalMember(node->func, member, &op);
         if (!library)
             return true;
+
+        if (op == ':' && (strcmp(library, "LLEvents") == 0 || strcmp(library, "LLTimers") == 0))
+        {
+            if (strcmp(member, "off") == 0 || strcmp(member, "listeners") == 0)
+                removesHandlers = true;
+            if (strcmp(library, "LLTimers") == 0 && strcmp(member, "every") == 0 && node->args.size > 1)
+                checkEveryTime("timer", node->args.data[1]);
+        }
 
         if (strcmp(library, "LLEvents") == 0 && op == ':')
         {
@@ -366,6 +453,14 @@ struct Rules : Luau::AstVisitor
                     report("W4002", item.key->location, std::move(message));
                 }
             }
+
+        // W4008. The definitions say which flags a list takes and what follows each of them ("lists" and
+        // "rule" of slua_doc.json, from member-of, values and value-type of lsl-definitions).
+        auto rules = reference.ruleLists.find(name);
+        if (rules != reference.ruleLists.end() && size_t(rules->second.position) < node->args.size)
+            if (Luau::AstExprTable* table = unwrap(node->args.data[rules->second.position])->as<Luau::AstExprTable>())
+                if (std::optional<RuleListProblem> problem = checkRuleList(name, rules->second, *table, context.module, initial, context.assignedGlobals))
+                    report("W4008", problem->location, std::move(problem->message));
 
         for (const Request& request : kRequests)
             if (strcmp(member, request.function) == 0 && (isCompat || strcmp(member, "SetTimerEvent") != 0))
@@ -475,7 +570,10 @@ struct Rules : Luau::AstVisitor
             understoodEvents.insert(index->expr->as<Luau::AstExprGlobal>());
             Luau::AstExpr* value = i < node->values.size ? node->values.data[i] : nullptr;
             if (value && unwrap(value)->is<Luau::AstExprConstantNil>())
+            {
                 knownEvent(member, index->indexLocation); // a handler removed
+                removesHandlers = true;
+            }
             else
                 registered(member, index->indexLocation, value);
         }
@@ -520,24 +618,25 @@ struct Rules : Luau::AstVisitor
         if (!type)
             return;
         const char* what = nullptr;
-        switch (alwaysTruthy(*type))
+        switch (valueKind(*type))
         {
-        case Truthy::Number:
+        case ValueKind::Number:
             what = "a number is never false in Lua, 0 included: compare it, `~= 0`";
             break;
-        case Truthy::String:
+        case ValueKind::String:
             what = "a string is never false in Lua, \"\" included: compare it, `~= \"\"`";
             break;
-        case Truthy::Uuid:
+        case ValueKind::Uuid:
             what = "a uuid is never false in Lua, NULL_KEY included: test its .istruthy, or compare it with NULL_KEY";
             break;
-        case Truthy::Vector:
+        case ValueKind::Vector:
             what = "a vector is never false in Lua, ZERO_VECTOR included: compare it with the value you mean";
             break;
-        case Truthy::Quaternion:
+        case ValueKind::Quaternion:
             what = "a rotation is never false in Lua: compare it with the value you mean";
             break;
-        case Truthy::Unknown:
+        case ValueKind::Boolean:
+        case ValueKind::Unknown:
             return;
         }
         report("W4004", expr->location, std::string("this test is always true: ") + what);
@@ -600,10 +699,108 @@ struct Rules : Luau::AstVisitor
         return globalA && globalB && globalA->name == globalB->name;
     }
 
+    // The call of ll.GetNumberOfSides or ll.GetLinkNumberOfSides an expression is, through a local.
+    Luau::AstExprCall* sidesCall(Luau::AstExpr* expr) const
+    {
+        expr = unwrap(expr);
+        if (Luau::AstExprLocal* local = expr->as<Luau::AstExprLocal>())
+        {
+            auto given = initial.find(local->local);
+            if (given == initial.end())
+                return nullptr;
+            expr = given->second;
+        }
+        Luau::AstExprCall* call = expr->as<Luau::AstExprCall>();
+        const char* member = nullptr;
+        const char* library = call ? globalMember(call->func, member) : nullptr;
+        bool isLibrary = library && (strcmp(library, "ll") == 0 || strcmp(library, "llcompat") == 0);
+        return isLibrary && (strcmp(member, "GetNumberOfSides") == 0 || strcmp(member, "GetLinkNumberOfSides") == 0) ? call : nullptr;
+    }
+
+    // W4009. The faces of a prim count from 0 in SLua as in LSL: the definitions give the index
+    // semantics that ll functions shift by one to no parameter named face, and SLua's own tests of
+    // llprim color face 0 (tests/conformance/llprim.lua).
+    void checkFaces(Luau::AstStatFor* node)
+    {
+        Luau::AstExprConstantNumber* from = unwrap(node->from)->as<Luau::AstExprConstantNumber>();
+        if (!from || node->step || (from->value != 0.0 && from->value != 1.0))
+            return;
+        Luau::AstExpr* to = unwrap(node->to);
+        bool last = false; // the loop ends at the last face, sides - 1
+        if (Luau::AstExprBinary* minus = to->as<Luau::AstExprBinary>())
+        {
+            Luau::AstExprConstantNumber* one = minus->op == Luau::AstExprBinary::Sub ? unwrap(minus->right)->as<Luau::AstExprConstantNumber>() : nullptr;
+            if (!one || one->value != 1.0)
+                return;
+            to = minus->left;
+            last = true;
+        }
+        if (!sidesCall(to) || (from->value == 0.0 && last))
+            return;
+
+        struct FaceUse : Luau::AstVisitor
+        {
+            const Reference& reference;
+            const Luau::AstLocal* counter;
+            bool found = false;
+
+            FaceUse(const Reference& reference, const Luau::AstLocal* counter)
+                : reference(reference)
+                , counter(counter)
+            {
+            }
+            bool is(Luau::AstExpr* expr) const
+            {
+                Luau::AstExprLocal* local = unwrap(expr)->as<Luau::AstExprLocal>();
+                return local && local->local == counter;
+            }
+            // the value that follows a flag whose first value is a face
+            void list(Luau::AstExprTable* table)
+            {
+                for (size_t i = 0; i + 1 < table->items.size; ++i)
+                {
+                    Luau::AstExprGlobal* flag = unwrap(table->items.data[i].value)->as<Luau::AstExprGlobal>();
+                    const Json* entry = flag ? reference.constants->get(flag->name.value) : nullptr;
+                    const Json* rule = entry ? entry->get("rule") : nullptr;
+                    const Json* values = rule ? rule->get("values") : nullptr;
+                    if (values && !values->array.empty() && values->array[0].text("name") == "face" && is(table->items.data[i + 1].value))
+                        found = true;
+                }
+            }
+            bool visit(Luau::AstExprTable* table) override
+            {
+                list(table);
+                return true;
+            }
+            bool visit(Luau::AstExprCall* call) override
+            {
+                const char* member = nullptr;
+                const char* library = globalMember(call->func, member);
+                auto faces = library ? reference.faceArguments.find(std::string(library) + "." + member) : reference.faceArguments.end();
+                if (faces != reference.faceArguments.end())
+                    for (int position : faces->second)
+                        found = found || (size_t(position) < call->args.size && is(call->args.data[position]));
+                return true;
+            }
+        } use(reference, node->var);
+        node->body->visit(&use);
+        if (!use.found)
+            return;
+        std::string wrong = from->value == 0.0 ? "asks for one face too many"
+            : last                             ? "misses face 0"
+                                               : "misses face 0 and asks for one that does not exist";
+        report(
+            "W4009", node->from->location,
+            "the faces of a prim count from 0 in SLua too: this loop " + wrong + ". Write `for " + std::string(node->var->name.value) +
+                " = 0, sides - 1`, where sides is their number"
+        );
+    }
+
     // W4005. Arrays count from 1 (ll functions included, see E1104): `for i = 0, #t - 1` with t[i]
     // in its body reads t[0], which is nil, and never reaches the last element.
     bool visit(Luau::AstStatFor* node) override
     {
+        checkFaces(node);
         Luau::AstExprConstantNumber* from = unwrap(node->from)->as<Luau::AstExprConstantNumber>();
         Luau::AstExprBinary* to = unwrap(node->to)->as<Luau::AstExprBinary>();
         if (!from || from->value != 0.0 || node->step || !to || to->op != Luau::AstExprBinary::Sub)
@@ -646,6 +843,8 @@ struct Rules : Luau::AstVisitor
         for (size_t i = 0; i < node->vars.size && i < node->values.size; ++i)
         {
             Luau::AstExpr* value = unwrap(node->values.data[i]);
+            if (!reassigned.count(node->vars.data[i]))
+                initial[node->vars.data[i]] = value;
             bool array = false;
             if (Luau::AstExprTable* table = value->as<Luau::AstExprTable>())
             {
@@ -695,6 +894,9 @@ struct Rules : Luau::AstVisitor
     // W4003. A request whose answer is an event that no handler of the script receives.
     void finish()
     {
+        if (!removesHandlers)
+            for (const auto& [location, message] : piles)
+                report("W4010", location, message);
         for (const Luau::AstExprGlobal* use : eventsUses)
             if (!understoodEvents.count(use))
                 dynamicHandlers = true; // LLEvents handed to something else: handlers may be added anywhere
@@ -726,7 +928,25 @@ void checkRules(const RuleContext& context, std::vector<Diagnostic>& out)
 {
     if (!context.source || !context.source->root || !Reference::get().error.empty())
         return;
+    struct Assigned : Luau::AstVisitor
+    {
+        std::unordered_set<const Luau::AstLocal*>& locals;
+
+        explicit Assigned(std::unordered_set<const Luau::AstLocal*>& locals)
+            : locals(locals)
+        {
+        }
+        bool visit(Luau::AstStatAssign* node) override
+        {
+            for (Luau::AstExpr* target : node->vars)
+                if (Luau::AstExprLocal* local = target->as<Luau::AstExprLocal>())
+                    locals.insert(local->local);
+            return true;
+        }
+    };
     Rules rules(context, out);
+    Assigned assigned(rules.reassigned);
+    context.source->root->visit(&assigned);
     context.source->root->visit(&rules);
     rules.finish();
 }
