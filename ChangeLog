@@ -1,3 +1,31 @@
+0.3.0: 2026-12-23
+	- sluaint --test, wrong answers of 0.2.0 corrected: llcompat was refused the
+	  index 0 it counts from; options written as a dictionary, { method = "POST" },
+	  reached the test empty; "not found" was 0 instead of nil; functions such as
+	  ll.SubStringIndex, ll.VecDist or ll.MD5String always answered 0 or an empty
+	  string; os.time and os.clock read the real clock
+	- the ll functions that compute a result (strings, lists, JSON, base64, hashes,
+	  vectors) give the right one, compared with the LSL runner on 30000 random
+	  inputs. One that is not known well enough fails with its name
+	- a world as complete as the one of the LSL runner: several objects, avatars with
+	  a group and a presence, chat that carries 10, 20 or 100 metres, dialogs refused
+	  with the message of the simulator, sensors, inventory and rezzing, scripts that
+	  stop and reset one another, HTTP with its throttle, its cut bodies and its
+	  headers, protected linkset data with its quota and its search, and the time
+	  each function makes a script wait
+	- a test clicks the dialog on the screen with test.click, speaks with test.say,
+	  answers every request with test.http, and checks with script:expect_said,
+	  expect_dialog, expect_call, expect_request and others, which say what happened
+	  instead when they fail. test.strict refuses the default answers that are left
+	- what a test written for 0.2.0 may notice: ll.GetNotecardLineSync answers NAK
+	  for a notecard no script has read yet (cached = true puts it in the cache), an
+	  object of one prim has the link number 0, script:touch sends touch and
+	  touch_end too, and the random numbers are the same at every run
+	- the checker is unchanged: no diagnostic added, removed or reworded
+	- a release is out as soon as its Linux and Windows binaries are built and
+	  tested. Each macOS one joins it when GitHub has a machine for it; until then
+	  the launcher takes the version before on macOS
+
 0.2.0: 2026-12-23
 	- sluaint --test runs scripts. A test file (NAME.test.luau) loads scripts, sends
 	  them events, lets time pass and checks what they did. The scripts run in
