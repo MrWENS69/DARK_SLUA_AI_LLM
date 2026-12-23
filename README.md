@@ -369,14 +369,17 @@ python tools/import_examples.py --latest      # the corpus, from the head of eac
 
 Each takes `--ref` to go to a given commit.
 
-The pull requests of the syncs wait for a maintainer, as `main` requires a
-review. To have the safe ones merged without anyone (every refresh of the
-definitions and of the corpus that passes the tests, and the engine updates
-that change nothing `sluaint` reports), add a repository secret
-`AUTOMATION_TOKEN`: a fine-grained token of a maintainer with read and write
-access to the contents and the pull requests of this repository. The syncs
-then open their pull requests under that identity, CI runs on them, and
-`sync-automerge.yml` approves and merges them when it passed.
+The safe syncs are merged without anyone: every refresh of the definitions
+and of the corpus that passes the tests, and the engine updates that change
+nothing `sluaint` reports. `main` requires an approval, and nobody approves
+their own pull request, so two identities share the work: the syncs open
+their pull requests as the sync app of the repository, a GitHub App that may
+open pull requests here and nothing else (the secrets `SYNC_APP_ID` and
+`SYNC_APP_PRIVATE_KEY`), and `sync-automerge.yml` approves and merges them
+with the workflow's own identity once CI passed. The protection of `main`
+stays whole. An engine update that changes a report is never merged that
+way: it waits for someone to read it. In a fork, without the app, every sync
+pull request waits for a maintainer.
 
 ## Sources and related projects
 

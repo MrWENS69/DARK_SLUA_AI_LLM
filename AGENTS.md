@@ -138,9 +138,14 @@ failure of one as a bug of the first order.
 - A sync is labelled `automerge` when it is safe: a refresh of the
   definitions or of the corpus that passes the tests, an engine update that
   changes no report and no fact. `sync-automerge.yml` merges those once CI
-  passed, when the repository has the secret `AUTOMATION_TOKEN` (see the
-  README); without it they wait for a maintainer. An engine update that
-  changes a report always waits: read the diff of the `.expected` files.
+  passed. `main` requires an approval and nobody approves their own pull
+  request, so the syncs open theirs as the sync app of the repository (the
+  secrets `SYNC_APP_ID` and `SYNC_APP_PRIVATE_KEY`; its token may open a pull
+  request and nothing else) and the workflow approves with its own identity.
+  Without the app they wait for a maintainer. The daily `identity` job of
+  `update-definitions.yml` fails when the app stopped working. An engine
+  update that changes a report always waits: read the diff of the
+  `.expected` files.
 - When a sync of the definitions or of the engine reaches `main`,
   `release.yml` publishes the next patch version by itself
   (`.github/next-release.sh`). That release is `main` as it is, so `main`
