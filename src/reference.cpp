@@ -131,6 +131,8 @@ const Reference& Reference::get()
             if (const Json* positions = entry.get("index-args"))
                 for (const Json& position : positions->array)
                     reference.indexArguments[name].push_back(int(position.number));
+            if (entry.flag("index-return"))
+                reference.indexResults.insert(name);
             if (name.compare(0, 3, "ll.") != 0 && name.compare(0, 9, "llcompat.") != 0)
                 continue;
             const Json* args = entry.get("args");

@@ -28,6 +28,7 @@ struct Reference
 
     // "ll.GetSubString" -> the positions (from 0) of its parameters that are 1-based indexes
     std::map<std::string, std::vector<int>> indexArguments;
+    std::set<std::string> indexResults; // the functions that return such an index, or nil
     // "ll.HTTPRequest" -> for each parameter position, the option names its dictionary form accepts
     std::map<std::string, std::map<int, std::set<std::string>>> optionArguments;
     // the option type of that parameter, for the messages

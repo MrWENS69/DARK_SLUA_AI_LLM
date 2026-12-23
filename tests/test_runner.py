@@ -60,6 +60,11 @@ class RunnerTest(BinaryTestCase):
             self.assertIn("%s: passed\n" % name, out)
         self.assertLess(time.time() - started, 30, "time is virtual: the tests wait for no timer")
 
+    def test_random_numbers_are_the_same_at_every_run(self):
+        first, second = (run("--test", "tests/runner/answers.test.luau")[1] for _ in range(2))
+        self.assertRegex(first, r"\n  \| \d+\t0\.\d+\ttrue\n")
+        self.assertEqual(first, second)
+
     def test_a_failure_names_the_test_and_its_line(self):
         code, out, err = run("--test", FIXTURES + "/mixed.test.luau")
         self.assertEqual((code, err), (1, ""))

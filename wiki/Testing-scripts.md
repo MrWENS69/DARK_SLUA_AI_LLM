@@ -120,14 +120,14 @@ A test file is a Luau script. It has what a script has (`lljson`, `vector`,
 | `script:calls(name)` | its calls to an `ll` function, oldest first: `script:calls("SetText")[1].args` |
 | `test.calls(name)` | the same for every script |
 | `script:chat()` | what it said: `{ how = "Say", channel = 0, text = "...", to = key }` for `Say`, `Whisper`, `Shout`, `RegionSay`, `RegionSayTo`, `OwnerSay`, `InstantMessage` |
-| `test.requests()` | the HTTP requests: `{ script, id, url, parameters, body }` |
+| `test.requests()` | the HTTP requests: `{ script, id, url, parameters, body }`. `parameters` is what the script wrote, a list or a dictionary: `request.parameters.method` |
 | `test.data()` | the linkset data, by name; a test may write to it before loading a script |
 
 ### The world
 
 | Function | What it does |
 | --- | --- |
-| `test.stub(name, answer)` | the answer of an `ll` function, for every script: a value, or a function of the script and of the arguments. `test.stub("GetObjectDesc", "debug")` |
+| `test.stub(name, answer)` | the answer of an `ll` function, for every script: a value, or a function of the script and of the arguments. `test.stub("GetObjectDesc", "debug")`. A function the machine computes itself cannot be replaced, and the test is told so |
 | `script:stub(name, answer)` | the same for one script |
 | `test.notecard(name, content)` | puts a notecard in the object: text, or a table of lines |
 
@@ -145,13 +145,20 @@ the world answers with.
 | HTTP | `ll.HTTPRequest` is recorded and answered with `test.respond`; `ll.RequestURL` grants a URL through `http_request` |
 | Permissions and attachments | `ll.RequestPermissions`, `ll.GetPermissions`, `ll.GetAttached`, with `script:grant` and `script:attach` |
 | Storage | the linkset data, shared by the scripts and kept across a reset, with a `linkset_data` event for every change |
-| Indexes | a parameter that counts from 1 refuses 0, with the error of the machine, whatever answers the function |
+| Indexes | `ll` counts from 1, refuses 0 with the error of the machine and answers `nil` when nothing is found; `llcompat` counts from 0 and answers -1 |
+| Clock | `os.time`, `os.date`, `os.clock`, `ll.GetTime` and `ll.GetUnixTime` read the virtual clock |
+| Random numbers | drawn, and the same at every run |
 | The script itself | `ll.ResetScript` runs the script again, `ll.Die` ends it |
 
-The functions the machine implements itself, the list, string and maths
-helpers, run their real code. Everything else answers its default until a
-test says otherwise: there is no physics, no inventory but notecards, no
-other object, no money.
+A function that only computes a result gives the right one. Part of them is
+the real code of the machine; the others (`ll.SubStringIndex`, `ll.ListSort`,
+`ll.ParseString2List`, the JSON, base64 and hash functions...) are computed by
+the library, and a few that nobody describes well enough
+(`ll.XorBase64Strings`) fail with their name until the test gives the answer.
+The order of `ll.ListSort` on a list that mixes types is a best guess.
+
+Everything else answers its default until a test says otherwise: there is no
+physics, no inventory but notecards, no other object, no money.
 
 ## When a script goes wrong
 

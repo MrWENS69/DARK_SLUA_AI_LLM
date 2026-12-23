@@ -20,7 +20,8 @@ local PATIENCE = 5 -- seconds of real time a script is given to finish what it i
 local LIMIT = 60 -- seconds of real time a test case is given
 
 local RETURNS = host.functions()
-local INDEXES = host.indexes()
+local DEFINITIONS = host.definitions() -- name -> { sleep, computes }
+local COMPUTED = host.computed -- runner/computed.luau: the functions that only compute a result
 local EVENTS = host.events()
 local DEFAULTS = { integer = 0, float = 0, string = "", boolean = false, key = NULL_KEY, vector = vector(0, 0, 0), rotation = quaternion(0, 0, 0, 1) }
 local RESET = "the script reset itself"
@@ -430,7 +431,7 @@ local WORLD = {
     GetDisplayName = function(_, id) return if tostring(id) == tostring(test.OWNER) then "Owner" else "Other" end,
     GetUsername = function(_, id) return if tostring(id) == tostring(test.OWNER) then "owner.resident" else "other.resident" end,
     Key2Name = function(_, id) return if tostring(id) == tostring(test.OWNER) then "Owner Resident" else "Other Resident" end,
-    GetUnixTime = function() return 1700000000 + math.floor(host.clock()) end,
+    GetUnixTime = function() return math.floor(host.epoch + host.clock()) end,
     -- seconds since the script started, or was reset
     GetTime = function(script) return host.clock() - script.started end,
 
@@ -565,34 +566,36 @@ local WORLD = {
 }
 
 -- Every call a script makes to an ll function comes here: it is recorded, then answered by the
--- stub of the test, by the world above, or by a default of the type the function returns.
+-- stub of the test, by the world above, or by a default of the type the function returns. The
+-- positions count from 1 for ll and for llcompat (src/bridge.cpp).
 local function dispatch(name, returns, handle, ...)
     local script = byHandle[handle]
     if not script then
         error(`ll.{name} was called by a script the test did not load`, 0)
     end
-    table.insert(calls, { script = script, name = name, args = { ... }, time = host.clock() })
-    -- A parameter that counts from 1 refuses 0. In the machine the function itself checks it
-    -- (luaSL_checkindexlike); here the function is played, so the library checks, from what the
-    -- definitions flag, with the words of the machine.
-    local indexes = INDEXES[name]
-    if indexes then
-        for _, position in indexes do
-            if select(position, ...) == 0 then
-                error("passed 0 when a 1-based index was expected", 0)
-            end
-        end
+    local arguments = { ... }
+    -- a table with named fields does not cross by itself: it takes its place back here
+    for position, dictionary in host.dictionaries() do
+        arguments[position] = dictionary
     end
+    local count = select("#", ...)
     local answer = script.stubs[name]
     if answer == nil then
         answer = stubs[name]
     end
+    if answer == nil and COMPUTED[name] then
+        return COMPUTED[name](table.unpack(arguments, 1, count)) -- not recorded: it does nothing
+    end
+    table.insert(calls, { script = script, name = name, args = arguments, time = host.clock() })
     if answer == nil then
         answer = WORLD[name]
     end
+    if answer == nil and DEFINITIONS[name] and DEFINITIONS[name].computes then
+        error(`ll.{name} is not computed by the test library: give its answer with test.stub`, 0)
+    end
     local result = answer
     if type(answer) == "function" then
-        result = answer(script, ...)
+        result = answer(script, table.unpack(arguments, 1, count))
     end
     if result == nil and returns ~= "" then
         result = if returns == "list" then {} else DEFAULTS[returns]
@@ -600,17 +603,30 @@ local function dispatch(name, returns, handle, ...)
     return result
 end
 
--- The functions the machine implements itself keep their own code: the list, string and maths
--- helpers, the ones that read a detected record (the machine holds the records), and the ones
--- that are about the script and not about the world.
+-- The functions the machine implements itself keep their own code: part of the list, string and
+-- maths helpers, the ones that read a detected record (the machine holds the records), and the
+-- ones that are about the script and not about the world.
 local OWN = { Die = true, GetUsedMemory = true, GetFreeMemory = true }
+local PLAYED = {}
 for name, returns in RETURNS do
     local own = ll[name] ~= nil or OWN[name] or string.sub(name, 1, 8) == "Detected"
     if WORLD[name] or not own then -- what the world above answers is always asked here
+        PLAYED[name] = true
+        host.played(name)
         sim:define(name, function(handle, ...)
             return dispatch(name, returns, handle, ...)
         end)
     end
+end
+
+local function stubbable(name)
+    name = string.gsub(name, "^ll%.", "")
+    if RETURNS[name] == nil then
+        fail(`ll.{name} is not a function`)
+    elseif not PLAYED[name] then
+        fail(`ll.{name} is computed by the SLua machine: its answer cannot be replaced`)
+    end
+    return name
 end
 
 -- --- what a test says ------------------------------------------------------------------
@@ -619,19 +635,11 @@ end
 -- answer is a value, or a function(script, ...) of the arguments of the call. nil puts the
 -- default back.
 function test.stub(name, answer)
-    name = string.gsub(name, "^ll%.", "")
-    if RETURNS[name] == nil then
-        fail(`ll.{name} is not a function`)
-    end
-    stubs[name] = answer
+    stubs[stubbable(name)] = answer
 end
 
 function Script:stub(name, answer)
-    name = string.gsub(name, "^ll%.", "")
-    if RETURNS[name] == nil then
-        fail(`ll.{name} is not a function`)
-    end
-    self.stubs[name] = answer
+    self.stubs[stubbable(name)] = answer
     return self
 end
 
