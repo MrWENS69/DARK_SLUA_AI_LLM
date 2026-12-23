@@ -27,7 +27,8 @@ compiles and runs but very likely does not do what was meant.
    and the parameters of its handler), `sluaint --doc PRIM_` (a prefix lists
    the names), `sluaint --doc lljson.` (a library).
 3. **Write the script** following the rules below. Start from a file of
-   `templates/` when one fits. Put `--!strict` on the first line and annotate
+   `templates/` when one fits, and from the blocks of
+   `references/patterns.md` for its parts. Put `--!strict` on the first line and annotate
    the parameters of your functions: without it, a local that has no
    annotation is not type checked at all.
 4. **Lint it**: `sluaint --strict path/to/script.luau`, with `sluaint`
@@ -43,6 +44,8 @@ compiles and runs but very likely does not do what was meant.
    the script to the human together with that line and what to test in-world:
    each behaviour they asked for, as the steps to see it (touch as the owner,
    touch as someone else, reset the script, wait for the timer).
+   `references/testing.md` has the questions to ask the script first and the
+   shape of that test plan.
 
 If `sluaint` exits with status 2 it could not check: read the message on
 standard error (a path that does not exist, no binary for this platform). Do
@@ -112,6 +115,14 @@ the LSL original.
 ## Files of this skill
 
 - `references/slua-for-ai.md`: the verified facts.
+- `references/patterns.md`: the shapes that work in-world, each a block that
+  passes `sluaint --strict`: the skeleton of a script, who touched, modes
+  without `state`, a dialog menu, timers, a notecard, HTTP both ways, link
+  messages, permissions, stored state, tables, text. Read the pattern before
+  writing the part of a script it covers.
+- `references/testing.md`: what a clean report means and does not mean, how
+  to read a script like the runtime does, the test plan to hand to the human,
+  the runtime errors and what they say.
 - `references/error-codes.md`: every diagnostic code, what it means, what to
   do. Generated from the checker.
 - `templates/`: complete scripts that pass `sluaint --strict`: a door with

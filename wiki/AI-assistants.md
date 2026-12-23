@@ -14,6 +14,8 @@ holds everything an assistant needs:
 | --- | --- |
 | `SKILL.md` | the loop to follow and the rules that are not negotiable |
 | `references/slua-for-ai.md` | the facts that differ from LSL and from plain Lua, each with where it was verified |
+| `references/patterns.md` | the shapes that work in-world: a dialog menu, timers, a notecard reader, HTTP both ways, link messages, permissions, stored state. Every block passes `sluaint --strict` |
+| `references/testing.md` | what a clean report means and does not mean, the test plan to hand to the human, the runtime errors and what they say |
 | `references/error-codes.md` | every diagnostic code, what it means, what to do |
 | `templates/` | complete scripts that pass `sluaint --strict`: a door, a dialog menu, a notecard reader, an HTTP client, an HTTP server, linkset storage |
 
@@ -22,7 +24,8 @@ project, or into `~/.claude/skills/` for every project. The skill is used by
 itself whenever a task is about an SLua script.
 
 **Any other assistant**: paste `SKILL.md` and `references/slua-for-ai.md`
-into the context, or into the instructions of the project.
+into the context, or into the instructions of the project, and
+`references/patterns.md` when it writes a whole script.
 
 ## The loop
 
