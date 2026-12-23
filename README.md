@@ -22,6 +22,10 @@ who build Second Life content with them.
 LLM-oriented development by **Wens Darkheart**. Licensed under the Apache
 License 2.0, see the License section.
 
+The [wiki](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki) is the short
+path: installation, the command line, every diagnostic code, the LSL habits
+that fail in SLua, and how to set up an AI assistant.
+
 ```
 $ sluaint door.luau
 door.luau:2:16: error: [E1101] 'FALSE' is not defined: SLua has no TRUE and FALSE, write true or false

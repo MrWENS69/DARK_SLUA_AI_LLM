@@ -1,0 +1,63 @@
+name: Wiki
+
+# Publishes the pages of wiki/ to the GitHub wiki (the <repo>.wiki.git
+# repository) when they change on main, and on demand. The folder is the whole
+# wiki: a page changed or removed there is changed or removed here, so the
+# wiki is reviewed like the rest and cannot drift from the code. The page of
+# the diagnostic codes is generated (tools/gen_error_codes.py).
+#
+# GitHub only creates the wiki repository when its first page is written:
+# before the first run, open the Wiki tab once and save a page with any text.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - wiki/**
+  workflow_dispatch:
+
+permissions:
+  contents: write          # push to the wiki repository of this repository
+
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          for page in wiki/*.md; do
+            name=$(basename "$page")
+            if ! echo "$name" | grep -Eq '^_?[A-Za-z0-9][A-Za-z0-9-]*\.md$'; then
+              echo "::error::unexpected page name: $name"
+              exit 1
+            fi
+          done
+          if ! git clone --quiet --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" published 2>/dev/null; then
+            echo "::error::The wiki has no page yet. Open https://github.com/${GITHUB_REPOSITORY}/wiki, save a first page with any text, then run this workflow again."
+            exit 1
+          fi
+          find published -maxdepth 1 -type f -name '*.md' -delete
+          cp wiki/*.md published/
+          cd published
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is up to date"
+            exit 0
+          fi
+          git diff --cached --stat
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Pages of ${GITHUB_SHA}"
+          git push --quiet origin HEAD
+          echo "Published: https://github.com/${GITHUB_REPOSITORY}/wiki"

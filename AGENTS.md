@@ -26,12 +26,13 @@ private project.
 | `tools/update_definitions.py`, `miniyaml.py` | Refresh `definitions/` from secondlife/lsl-definitions. `miniyaml.py` reads the YAML subset those files use and refuses anything else. |
 | `tools/update_engine.py` | Moves `engine/VERSION.txt` to a commit of secondlife/slua (read with git, the archive hashed) and checks `engine/FACTS.json` against the new sources. |
 | `tools/import_examples.py` | Refreshes `tests/corpus/` from the commit pinned in the `SOURCE.txt` of each folder (`--latest`: from the head of each repository, when a script changed there), and rewrites the `.expected` files (`--refresh-expected` only does that). |
-| `tools/gen_error_codes.py` | Regenerates `skills/slua-dev/references/error-codes.md` from `sluaint --codes --json`; holds the "what to do" of each code. |
+| `tools/gen_error_codes.py` | Regenerates the table of codes, `skills/slua-dev/references/error-codes.md` and `wiki/Diagnostic-codes.md`, from `sluaint --codes --json`; holds the "what to do" of each code. |
 | `tests/scripts/` | The corpus with assertion markers. One folder per area: `core/`, `rules/`, `cli/`. |
 | `tests/corpus/` | Third-party scripts, byte for byte, with `.expected` reports. Generated, never hand-edited. |
 | `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop, the verified facts, the code table, templates. |
-| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `dependabot-auto-merge.yml`. |
+| `wiki/` | The pages of the GitHub wiki, one Markdown file per page, published by `wiki.yml` when they change on main. The folder is the whole wiki. `tests/test_wiki.py` checks the links, that every option is documented and that each code a page names is the one the checker reports. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `wiki.yml` (publishes `wiki/`), `dependabot-auto-merge.yml`. |
 | `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `next-release.sh` (which tag a commit of main gets), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
 
 ## Build and test
@@ -81,7 +82,9 @@ makes a missing binary a failure instead of a skip.
    diff of the `.expected` files: each new line on real code must be right.
 7. Mention it in the tables of `README.md`; if it enforces a rule of the
    language, state the rule in `skills/slua-dev/SKILL.md` and source it in
-   `skills/slua-dev/references/slua-for-ai.md`.
+   `skills/slua-dev/references/slua-for-ai.md`. A new option goes in
+   `wiki/Using-sluaint.md`, an LSL habit the code catches in
+   `wiki/From-LSL-to-SLua.md` and in `HABITS` of `tests/test_wiki.py`.
 
 ## Style
 
