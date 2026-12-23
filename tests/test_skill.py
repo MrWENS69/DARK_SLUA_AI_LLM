@@ -1,0 +1,84 @@
+"""The slua-dev skill: its templates pass sluaint --strict, its code table is the binary's."""
+
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SKILL = ROOT / "skills" / "slua-dev"
+sys.path.insert(0, str(ROOT / "tools"))
+import gen_error_codes  # noqa: E402
+
+BINARY = gen_error_codes.find_sluaint(None)
+
+
+class FilesTest(unittest.TestCase):
+    def test_front_matter(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        match = re.match(r"---\nname: slua-dev\ndescription: (.+)\n---\n", text)
+        self.assertIsNotNone(match)
+        self.assertLess(len(match.group(1)), 1024)
+
+    def test_files_the_skill_names_exist(self):
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for name in set(re.findall(r"`((?:references|templates)/[\w./-]*)`", text)):
+            self.assertTrue((SKILL / name).exists(), name)
+        self.assertGreaterEqual(len(list((SKILL / "templates").glob("*.luau"))), 6)
+
+    def test_codes_named_in_the_skill_exist(self):
+        codes = set(re.findall(r"^\| `([EW]\d{4})` \|", (SKILL / "references" / "error-codes.md").read_text(encoding="utf-8"), re.M))
+        self.assertGreater(len(codes), 40)
+        for document in (SKILL / "SKILL.md", SKILL / "references" / "slua-for-ai.md", ROOT / "README.md"):
+            named = set(re.findall(r"\b([EW]\d{4})\b", document.read_text(encoding="utf-8")))
+            self.assertEqual(sorted(named - codes), [], document.name)
+
+
+class BinaryTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if BINARY is None:
+            if os.environ.get("SLUAINT_REQUIRED"):
+                raise AssertionError("no sluaint binary: build it, or set SLUAINT")
+            raise unittest.SkipTest("no sluaint binary: build it, or set SLUAINT")
+
+    def test_templates_are_clean_under_strict(self):
+        done = subprocess.run(
+            [BINARY, "--strict", "skills/slua-dev/templates"], cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300
+        )
+        out = done.stdout.decode("utf-8")
+        self.assertEqual(done.returncode, 0, out)
+        self.assertRegex(out, r"^\d+ file\(s\), 0 error\(s\), 0 warning\(s\)\n$")
+
+    def test_templates_ask_for_strict_type_checking(self):
+        for template in sorted((SKILL / "templates").glob("*.luau")):
+            self.assertTrue(template.read_text(encoding="utf-8").startswith("--!strict\n"), template.name)
+
+    def test_the_example_of_the_readme_is_what_sluaint_prints(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        shown = re.search(r"```\n\$ sluaint door\.luau\n(.*?)```", readme, re.S).group(1)
+        done = subprocess.run(
+            [BINARY, "door.luau"], cwd=str(ROOT / "tests" / "fixtures" / "readme"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60
+        )
+        self.assertEqual(done.stdout.decode("utf-8"), shown)
+
+    def test_code_table_is_up_to_date(self):
+        self.assertEqual(gen_error_codes.main(["--check", "--sluaint", BINARY]), 0, "run: python tools/gen_error_codes.py")
+
+    def test_what_the_skill_tells_to_look_up_exists(self):
+        """Every `sluaint --doc NAME` written in the skill and the README finds something."""
+        names = set()
+        for document in (SKILL / "SKILL.md", SKILL / "references" / "slua-for-ai.md", ROOT / "README.md"):
+            # the names that follow, separated by single spaces
+            for line in re.findall(r"sluaint --doc ((?:[^\s`(#]+ ?)+)", document.read_text(encoding="utf-8")):
+                names.update(word for word in line.split() if not word.startswith("-") and word not in ("NAME", "NAME..."))
+        self.assertGreater(len(names), 5)
+        for name in sorted(names):
+            done = subprocess.run([BINARY, "--doc", name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+            self.assertEqual(done.returncode, 0, name)
+
+
+if __name__ == "__main__":
+    unittest.main()
