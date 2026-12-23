@@ -4,6 +4,7 @@
 
 #include "diagnostics.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,9 @@ struct RuleContext
 {
     const Luau::SourceModule* source = nullptr;
     const Luau::Module* module = nullptr; // null when the script was not type checked
-    bool llReassigned = false;            // the script assigns the global `ll` (`ll = llcompat`): its indexes are LSL's
+    // The globals the script assigns. `ll = llcompat` makes the indexes of ll the ones of LSL, and a
+    // table put in the place of a library is the script's own.
+    std::set<std::string> assignedGlobals;
 };
 
 // The findings of the rules that read the syntax tree and the inferred types.

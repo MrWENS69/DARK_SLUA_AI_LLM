@@ -117,6 +117,12 @@ that break code written by people, and models, who know LSL or another Lua.
   JSON null, `lljson.empty_array` and `lljson.empty_object` for the two empty
   collections. *(definitions)*
 
+- The tables of the library (`ll`, `llcompat`, `lljson`, `string`, `math`...)
+  and `_G` are read-only: assigning a field, a new one or one that exists,
+  raises "attempt to modify a readonly table", and so do `rawset` and
+  `table.insert`. A global is assigned by its name, `count = 1`.
+  *(VM: linit.cpp, `luaL_sandbox`)*
+
 ## 4. Memory
 
 - The compiler keeps the source line of every instruction, per function: one

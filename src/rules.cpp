@@ -83,6 +83,15 @@ std::string literal(Luau::AstExpr* expr, bool& isLiteral)
     return text ? std::string(text->value.data, text->value.size) : std::string();
 }
 
+// The tables of the library, which no script can write to. LLEvents and LLTimers are not tables, and
+// take fields of their own.
+bool isLibraryTable(const char* name)
+{
+    static const std::set<std::string> tables = {"_G", "bit32", "buffer", "coroutine", "debug", "ll", "llbase64", "llcompat", "lljson", "llprim",
+        "math", "os", "quaternion", "rotation", "string", "table", "utf8", "uuid", "vector"};
+    return tables.count(name) != 0;
+}
+
 enum class Truthy
 {
     Unknown,
@@ -313,7 +322,7 @@ struct Rules : Luau::AstVisitor
         // E1104. An ll function with index semantics raises "passed 0 when a 1-based index was
         // expected" (luaSL_checkindexlike, secondlife/slua VM/src/llsl.cpp). llcompat keeps LSL's
         // indexes, and so does `ll` once the script has assigned llcompat to it.
-        if (isLl && !context.llReassigned)
+        if (isLl && !context.assignedGlobals.count("ll"))
         {
             auto indexes = reference.indexArguments.find(name);
             if (indexes != reference.indexArguments.end())
@@ -368,6 +377,67 @@ struct Rules : Luau::AstVisitor
         return true;
     }
 
+    // --- the library is read-only -----------------------------------------
+
+    // The fields an enclosing `if` asks about, as "library.field": a field that is added only when it
+    // is missing (`if not ll.New then ll.New = ... end`) may never be assigned in-world.
+    std::vector<std::string> asked;
+
+    struct Fields : Luau::AstVisitor
+    {
+        std::vector<std::string>& names;
+
+        explicit Fields(std::vector<std::string>& names)
+            : names(names)
+        {
+        }
+
+        bool visit(Luau::AstExprIndexName* node) override
+        {
+            if (Luau::AstExprGlobal* global = node->expr->as<Luau::AstExprGlobal>())
+                names.push_back(std::string(global->name.value) + "." + node->index.value);
+            return true;
+        }
+    };
+
+    // E1108. The SLua machine calls luaL_sandbox on the environment of the scripts
+    // (Executor/src/Executor.cpp): "set all libraries to read-only" (VM/src/linit.cpp). Writing a field
+    // raises "attempt to modify a readonly table", for a field that exists as for a new one.
+    void writes(Luau::AstExpr* target)
+    {
+        Luau::AstExpr* owner = nullptr;
+        std::string field;
+        if (Luau::AstExprIndexName* named = target->as<Luau::AstExprIndexName>())
+        {
+            owner = named->expr;
+            field = named->index.value;
+        }
+        else if (Luau::AstExprIndexExpr* indexed = target->as<Luau::AstExprIndexExpr>())
+        {
+            owner = indexed->expr;
+            bool isLiteral = false;
+            field = literal(indexed->index, isLiteral);
+        }
+        Luau::AstExprGlobal* global = owner ? unwrap(owner)->as<Luau::AstExprGlobal>() : nullptr;
+        if (!global || !isLibraryTable(global->name.value) || context.assignedGlobals.count(global->name.value))
+            return;
+        std::string library = global->name.value;
+        if (std::find(asked.begin(), asked.end(), library + "." + field) != asked.end())
+            return;
+        std::string message = library + " is read-only in SLua, this always raises an error: ";
+        if (library == "_G")
+            message += field.empty() ? "assign the global by its name" : "write " + field + " = ...";
+        else
+            message += "write to a table of your own, local my = setmetatable({}, { __index = " + library + " })";
+        report("E1108", target->location, std::move(message));
+    }
+
+    bool visit(Luau::AstStatCompoundAssign* node) override
+    {
+        writes(node->var);
+        return true;
+    }
+
     // --- handlers written as fields of LLEvents ---------------------------
 
     bool visit(Luau::AstStatFunction* node) override
@@ -375,6 +445,7 @@ struct Rules : Luau::AstVisitor
         const char* member = nullptr;
         char op = '.';
         const char* library = globalMember(node->name, member, &op);
+        writes(node->name);
         if (library && strcmp(library, "LLEvents") == 0)
         {
             understoodEvents.insert(node->name->as<Luau::AstExprIndexName>()->expr->as<Luau::AstExprGlobal>());
@@ -394,6 +465,7 @@ struct Rules : Luau::AstVisitor
     {
         for (size_t i = 0; i < node->vars.size; ++i)
         {
+            writes(node->vars.data[i]);
             const char* member = nullptr;
             char op = '.';
             const char* library = globalMember(node->vars.data[i], member, &op);
@@ -474,7 +546,15 @@ struct Rules : Luau::AstVisitor
     bool visit(Luau::AstStatIf* node) override
     {
         checkCondition(node->condition);
-        return true;
+        size_t before = asked.size();
+        Fields fields(asked);
+        node->condition->visit(&fields);
+        node->condition->visit(this);
+        node->thenbody->visit(this);
+        if (node->elsebody)
+            node->elsebody->visit(this);
+        asked.resize(before);
+        return false;
     }
 
     bool visit(Luau::AstStatWhile* node) override

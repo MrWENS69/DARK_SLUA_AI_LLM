@@ -96,6 +96,10 @@ not hand over a script you have not linted.
   Booleans are `true` and `false`; there is no `TRUE`. Operators are `~=`,
   `and`, `or`, `not`, `..` to join strings; there is no `++`, no `&`, `|`,
   `<<`: use `bit32`. Comments start with `--`. (`E1001`, `E1101`, `E1102`)
+- **The library is read-only.** `ll.Name = ...`, `function string.trim()`,
+  `_G.count = 1` always raise an error. Put your functions in a table of your
+  own; `setmetatable({}, { __index = ll })` answers what `ll` does and takes
+  new fields. (`E1108`)
 - **A dictionary of options is read option by option**: a misspelt key in the
   options of `ll.HTTPRequest` is ignored without an error. (`W4002`)
 - **Define before use at the top level.** Top-level code runs in order: a

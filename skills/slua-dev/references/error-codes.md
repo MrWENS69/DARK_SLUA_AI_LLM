@@ -22,6 +22,7 @@ The script cannot work as written.
 | `E1105` | GlobalUsedBeforeAssignment | Top-level code reads a global before the line that assigns it. | Move the assignment above the first use, or move the use into a function that runs later. |
 | `E1106` | UnknownEvent | LLEvents is given a name that is no SLua event: it raises an error. | Use a name that `sluaint --doc LLSingleEventName LLMultiEventName` lists; there is no `state_entry`, the top-level code runs at start. |
 | `E1107` | MethodStyleHandler | An event handler defined with ':' instead of '.': LLEvents refuses it. | Write `function LLEvents.name(...)`, with a dot, or `LLEvents:on("name", handler)`. |
+| `E1108` | ReadonlyLibrary | A field of a library table is assigned: these tables are read-only, it raises an error. | Put your functions in a table of your own; `setmetatable({}, { __index = ll })` answers everything `ll` does and takes new fields. A global is assigned by its name, not through `_G`. |
 
 ## Type checker
 

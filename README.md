@@ -100,6 +100,7 @@ exit codes. Both get definitions that match the live grid.
 | `E1105` | Top-level code that reads a global above the line that assigns it. |
 | `E1106` | A name that is no event, given to `LLEvents`. |
 | `E1107` | An event handler defined with `:` instead of `.`: `LLEvents` refuses it. |
+| `E1108` | A field of a library table is assigned (`ll.Say = ...`, `_G.count = 1`): these tables are read-only, it raises an error. |
 
 **Warnings: it runs, but very likely not as meant.**
 
@@ -119,7 +120,7 @@ exit codes. Both get definitions that match the live grid.
 [`skills/slua-dev/references/error-codes.md`](skills/slua-dev/references/error-codes.md)
 says what to do about each one.
 
-Every rule of the 4xxx series, and `E1104`, `E1106` and `E1107`, states a
+Every rule of the 4xxx series, and `E1104`, `E1106`, `E1107` and `E1108`, states a
 fact read in the sources of the SLua virtual machine or in Linden Lab's
 definitions; the comment above the rule in [`src/rules.cpp`](src/rules.cpp)
 names the file and the function.
@@ -217,7 +218,7 @@ sluaint --run SCRIPT          start one script that way and say what it did
                         --!nocheck comment: nonstrict (default), strict or nocheck
   --solver=NAME         Luau type solver: old (default, as in the official editor tooling) or new
   --no-lint             skip the Luau lints (codes W30xx)
-  --no-rules            skip the Second Life specific checks (codes W40xx, E1104, E1106, E1107)
+  --no-rules            skip the Second Life specific checks (codes W40xx, E1104, E1106 to E1108)
   --disable=CODE,...    never report these codes
   --stdin-name=NAME     the name shown for the script read from - (default: stdin.luau)
   --definitions=DIR     check against the definitions of DIR instead of the built-in ones
