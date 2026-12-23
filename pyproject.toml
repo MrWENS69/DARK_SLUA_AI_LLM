@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sluaint"
+dynamic = ["version"]
+description = "A linter for Second Life SLua scripts, built on Linden Lab's SLua front end: syntax, types, Second Life specific rules, offline reference. This package runs the native binary, and downloads it when needed."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "Apache-2.0" }
+keywords = ["second-life", "slua", "luau", "lint", "linter", "static-analysis"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Homepage = "https://github.com/MrWENS69/DARK_SLUA_AI_LLM"
+Issues = "https://github.com/MrWENS69/DARK_SLUA_AI_LLM/issues"
+
+[project.scripts]
+sluaint = "sluaint.launcher:main"
+
+[tool.setuptools]
+packages = ["sluaint"]
+
+[tool.setuptools.dynamic]
+version = { attr = "sluaint._version.__version__" }

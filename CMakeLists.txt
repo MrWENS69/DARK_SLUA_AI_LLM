@@ -8,6 +8,9 @@
 # SHA-256. -DSLUA_SOURCE_DIR=<checkout> builds from a local copy instead.
 cmake_minimum_required(VERSION 3.20)
 
+# macOS: the binaries run on Big Sur and later, whatever the machine that builds them
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Oldest macOS the binary runs on")
+
 project(sluaint LANGUAGES CXX C)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
