@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/from-lsl-72e09705.luau:4:15: warning: [W3007] Variable 'key' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

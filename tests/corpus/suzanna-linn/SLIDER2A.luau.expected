@@ -1,0 +1,4 @@
+tests/corpus/suzanna-linn/SLIDER2A.luau:7:16: warning: [W3008] Function 'newSliderBar' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/SLIDER2A.luau:12:16: warning: [W3008] Function 'newSliderLen' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/SLIDER2A.luau:17:16: warning: [W3008] Function 'newSliderPos' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 3 warning(s)

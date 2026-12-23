@@ -1,0 +1,4 @@
+tests/corpus/suzanna-linn/LAUNCHER.luau:70:30: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/LAUNCHER.luau:73:29: warning: [W3022] Member 'll.VecNorm' is deprecated, use 'vector.normalize' instead. It's a fastcall.
+tests/corpus/suzanna-linn/LAUNCHER.luau:80:35: warning: [W3022] Member 'll.VecMag' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+1 file(s), 0 error(s), 3 warning(s)

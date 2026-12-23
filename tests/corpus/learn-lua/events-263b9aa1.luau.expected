@@ -1,0 +1,3 @@
+tests/corpus/learn-lua/events-263b9aa1.luau:4:32: error: [E1101] 'activeHandler' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/events-263b9aa1.luau:7:16: warning: [W3004] Variable 'activeHandler' shadows a global variable used at line 4
+1 file(s), 1 error(s), 1 warning(s) -> FAIL

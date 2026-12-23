@@ -1,0 +1,2 @@
+tests/corpus/suzanna-linn/M3SCRIPT3.luau:314:15: warning: [W3007] Variable 'query' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

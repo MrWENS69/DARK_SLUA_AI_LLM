@@ -1,0 +1,4 @@
+tests/corpus/learn-lua/from-lsl-ea84c7b9.luau:4:7: warning: [W3007] Variable 'first' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ea84c7b9.luau:5:7: warning: [W3007] Variable 'second' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ea84c7b9.luau:9:7: warning: [W3007] Variable 'len' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 3 warning(s)

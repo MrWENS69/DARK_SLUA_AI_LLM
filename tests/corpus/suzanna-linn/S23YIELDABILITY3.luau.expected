@@ -1,0 +1,3 @@
+tests/corpus/suzanna-linn/S23YIELDABILITY3.luau:3:5: error: [E1101] '_' is not defined: it is nil when this line runs
+tests/corpus/suzanna-linn/S23YIELDABILITY3.luau:3:5: warning: [W3011] Placeholder value '_' is read here; consider using a named variable
+1 file(s), 1 error(s), 1 warning(s) -> FAIL

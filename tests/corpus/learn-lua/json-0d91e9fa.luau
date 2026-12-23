@@ -1,0 +1,1 @@
+-- Excessively long strings may be rejected

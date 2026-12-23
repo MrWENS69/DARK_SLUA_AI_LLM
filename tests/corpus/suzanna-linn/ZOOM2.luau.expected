@@ -1,0 +1,3 @@
+tests/corpus/suzanna-linn/ZOOM2.luau:21:5: warning: [W3022] Member 'll.SetPrimitiveParams' is deprecated, use 'll.SetLinkPrimitiveParamsFast' instead
+tests/corpus/suzanna-linn/ZOOM2.luau:54:13: warning: [W3022] Member 'll.SetPrimitiveParams' is deprecated, use 'll.SetLinkPrimitiveParamsFast' instead
+1 file(s), 0 error(s), 2 warning(s)

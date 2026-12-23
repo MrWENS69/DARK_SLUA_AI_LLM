@@ -1,0 +1,3 @@
+tests/corpus/suzanna-linn/S15DEBUGTRACEBACK.luau:13:5: warning: [W3022] Member 'math.randomseed' is deprecated. Disabled in SLua.
+tests/corpus/suzanna-linn/S15DEBUGTRACEBACK.luau:15:24: warning: [W3007] Variable 'result' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 2 warning(s)

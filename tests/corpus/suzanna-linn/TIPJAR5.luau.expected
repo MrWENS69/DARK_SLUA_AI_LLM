@@ -1,0 +1,2 @@
+tests/corpus/suzanna-linn/TIPJAR5.luau:30:32: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+1 file(s), 0 error(s), 1 warning(s)

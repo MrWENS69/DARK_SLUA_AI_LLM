@@ -1,6 +1,6 @@
 Source: https://github.com/beachsoft02/read_from_notebook_slua
 Commit: 39ae6aa6bb2fe8d45b73d048600fb54b44e02579
-Date: 2025-11-16
+Date: 2025-11-17
 License: MIT (see LICENSE in this folder)
 Copyright: beachsoft02
 Content: a notecard reader written with coroutines, copied byte for byte.

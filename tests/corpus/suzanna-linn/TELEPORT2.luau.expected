@@ -1,0 +1,5 @@
+tests/corpus/suzanna-linn/TELEPORT2.luau:14:27: warning: [W2001] this value can be nil ('number?') where 'number' is expected: test it first, or give a default with `or`
+tests/corpus/suzanna-linn/TELEPORT2.luau:34:21: warning: [W2005] Cannot call a value of type {uuid} in union: {string} | {uuid}
+tests/corpus/suzanna-linn/TELEPORT2.luau:343:34: warning: [W2001] Expected this to be '{any}', but got '{| |}?'
+tests/corpus/suzanna-linn/TELEPORT2.luau:343:34: warning: [W2004] Value of type '{| buttons: {| |}?, destinations: {| |}? |}?' could be nil
+1 file(s), 0 error(s), 4 warning(s)

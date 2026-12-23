@@ -1,0 +1,7 @@
+tests/corpus/suzanna-linn/TIPJAR8.luau:9:7: warning: [W3007] Variable 'payPrice' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/TIPJAR8.luau:12:7: warning: [W3007] Variable 'debitPerms' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/TIPJAR8.luau:28:32: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/TIPJAR8.luau:48:23: error: [E1102] bit32.test does not exist; did you mean bit32.btest?
+tests/corpus/suzanna-linn/TIPJAR8.luau:66:37: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/TIPJAR8.luau:120:16: warning: [W2001] Expected this to be 'number', but got '() -> (...any)'
+1 file(s), 1 error(s), 5 warning(s) -> FAIL

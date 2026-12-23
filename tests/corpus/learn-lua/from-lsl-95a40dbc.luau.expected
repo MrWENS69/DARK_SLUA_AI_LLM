@@ -1,0 +1,5 @@
+tests/corpus/learn-lua/from-lsl-95a40dbc.luau:2:10: warning: [W3008] Function 'calculateDamage' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-95a40dbc.luau:11:7: warning: [W3007] Variable 'health' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-95a40dbc.luau:11:23: warning: [W3007] Variable 'mana' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-95a40dbc.luau:11:37: warning: [W3007] Variable 'status' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 4 warning(s)

@@ -1,0 +1,11 @@
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:2:7: warning: [W3007] Variable 'count' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:3:7: warning: [W3007] Variable 'name' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:4:7: warning: [W3007] Variable 'active' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:7:7: warning: [W3007] Variable 'pos' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:8:7: warning: [W3007] Variable 'rot' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:9:7: warning: [W3007] Variable 'id' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:12:7: warning: [W3007] Variable 'scores' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:13:7: warning: [W3007] Variable 'names' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:22:7: warning: [W3007] Variable 'player' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-ef870bd6.luau:29:10: warning: [W3008] Function 'heal' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 10 warning(s)

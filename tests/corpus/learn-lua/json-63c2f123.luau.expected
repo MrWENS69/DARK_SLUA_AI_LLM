@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/json-63c2f123.luau:1:10: warning: [W3008] Function 'encodeUser' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

@@ -1,0 +1,5 @@
+tests/corpus/learn-lua/json-0a9967ee.luau:2:7: warning: [W3007] Variable 'data' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/json-0a9967ee.luau:2:28: error: [E1101] 'untrusted_input' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/json-0a9967ee.luau:5:16: warning: [W3007] Variable 'data' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/json-0a9967ee.luau:5:44: error: [E1101] 'untrusted_input' is not defined: it is nil when this line runs
+1 file(s), 2 error(s), 2 warning(s) -> FAIL

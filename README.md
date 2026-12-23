@@ -299,11 +299,15 @@ of the binary are skipped and the Python tools are tested alone.
   expects with markers in comments, `$[E1104]` for instance, on the line
   where each must appear, and `sluaint -A` fails on any missing or unexpected
   one. Every code that is `sluaint`'s own has a script.
-- `tests/corpus/` holds real-world code, kept byte for byte: the SLua
-  conformance scripts of the SLua runtime and five community projects under
-  MIT or CC0 (see its [README](tests/corpus/README.md)). Each script comes
-  with a `.expected` file, the exact report of `sluaint` on it, so a change
-  to a rule shows what it does to real code.
+- `tests/corpus/` holds real-world code, kept byte for byte, 230 scripts
+  under MIT or CC0: the code examples of Linden Lab's SLua guide, the example
+  scripts of Suzanna Linn's guide, the SLua conformance scripts of the
+  runtime and five community projects (see its
+  [README](tests/corpus/README.md)). Each script comes with a `.expected`
+  file, the exact report of `sluaint` on it, so a change to a rule shows what
+  it does to real code. A weekly job moves each source to the head of its
+  repository: when SLua changes, the examples of the two guides change, and
+  the diff of the reports shows it.
 - The skill's templates must pass `sluaint --strict`, and the code table of
   the skill must be the binary's.
 
@@ -391,7 +395,8 @@ The tools around, which `sluaint` complements rather than replaces:
   ([WolfGangS/slua-playground](https://github.com/WolfGangS/slua-playground)):
   SLua in the browser.
 
-The code in the corpus, each under its own license (see `NOTICE.md`):
+The code in the corpus, each under its own license (see `NOTICE.md`): the
+examples of the two guides above,
 [Martin-Pitt/NexiiText5](https://github.com/Martin-Pitt/NexiiText5),
 [LiamHoffen/slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim),
 [A-Salyx/SLua-Read-Notecard-Sync-Prototype](https://github.com/A-Salyx/SLua-Read-Notecard-Sync-Prototype),

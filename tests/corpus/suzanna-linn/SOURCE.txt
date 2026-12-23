@@ -1,0 +1,6 @@
+Source: https://github.com/Suzanna-Linn/slua
+Commit: 6d4f8298681faaf56cf9be20ffa09d21e9f56cd4
+Date: 2026-12-21
+License: MIT (see LICENSE in this folder)
+Copyright: Suzanna Linn
+Content: the example scripts of Suzanna Linn's SLua guide (suzanna-linn.github.io/slua), copied byte for byte.

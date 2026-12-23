@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/json-7390f472.luau:1:7: warning: [W3007] Variable 'data' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

@@ -1,0 +1,3 @@
+tests/corpus/suzanna-linn/CONTACT4.luau:47:18: warning: [W3022] Member 'll.StringLength' is deprecated. Use 'utf8.len' or '#' or 'string.len' instead.
+tests/corpus/suzanna-linn/CONTACT4.luau:71:34: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+1 file(s), 0 error(s), 2 warning(s)

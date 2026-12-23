@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/from-lsl-8cb1568d.luau:9:7: warning: [W3007] Variable 'aliceScore' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

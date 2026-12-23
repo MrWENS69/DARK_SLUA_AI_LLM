@@ -1,0 +1,13 @@
+tests/corpus/suzanna-linn/INFO.luau:108:39: warning: [W2001] this value can be nil ('number?') where 'number' is expected: test it first, or give a default with `or`
+tests/corpus/suzanna-linn/INFO.luau:282:29: warning: [W2001] Expected this to be 'number', but got 'vector'
+tests/corpus/suzanna-linn/INFO.luau:282:47: warning: [W2001] Expected this to be 'number', but got 'vector'
+tests/corpus/suzanna-linn/INFO.luau:320:41: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/INFO.luau:351:71: warning: [W2001] Expected this to be 'number', but got 'vector'
+tests/corpus/suzanna-linn/INFO.luau:351:88: warning: [W2001] Expected this to be 'number', but got 'vector'
+tests/corpus/suzanna-linn/INFO.luau:355:55: warning: [W2001] Expected this to be 'number', but got 'uuid'
+tests/corpus/suzanna-linn/INFO.luau:355:70: warning: [W2001] Expected this to be 'number', but got 'vector'
+tests/corpus/suzanna-linn/INFO.luau:355:87: warning: [W2001] Expected this to be 'number', but got 'vector'
+tests/corpus/suzanna-linn/INFO.luau:356:41: warning: [W2001] Expected this to be 'number', but got 'string'
+tests/corpus/suzanna-linn/INFO.luau:356:45: warning: [W2001] Expected this to be 'number', but got 'vector'
+tests/corpus/suzanna-linn/INFO.luau:500:1: warning: [W2005] Cannot call a value of the union type: | (number, number) -> () | (number) -> () We are unable to determine the appropriate result type for such a call.
+1 file(s), 0 error(s), 12 warning(s)

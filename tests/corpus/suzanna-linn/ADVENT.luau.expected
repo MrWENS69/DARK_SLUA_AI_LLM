@@ -1,0 +1,4 @@
+tests/corpus/suzanna-linn/ADVENT.luau:98:40: warning: [W2001] Expected this to be 'string', but got '{| days: any, hasSpecial: any, id: any |}'
+tests/corpus/suzanna-linn/ADVENT.luau:357:24: warning: [W2001] the arguments do not fit vector, which is (number, number, number?) -> vector
+tests/corpus/suzanna-linn/ADVENT.luau:358:27: warning: [W2001] the arguments do not fit vector, which is (number, number, number?) -> vector
+1 file(s), 0 error(s), 3 warning(s)

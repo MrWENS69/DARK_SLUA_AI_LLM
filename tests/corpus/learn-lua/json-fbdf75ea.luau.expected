@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/json-fbdf75ea.luau:6:7: warning: [W3004] Variable 'data' shadows previous declaration at line 2
+1 file(s), 0 error(s), 1 warning(s)

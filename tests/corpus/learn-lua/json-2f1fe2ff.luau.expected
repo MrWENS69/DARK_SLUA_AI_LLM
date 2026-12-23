@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/json-2f1fe2ff.luau:1:46: error: [E1101] 'json_string' is not defined; did you mean 'JSON_STRING'?
+1 file(s), 1 error(s), 0 warning(s) -> FAIL

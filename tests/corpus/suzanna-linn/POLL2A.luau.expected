@@ -1,0 +1,5 @@
+tests/corpus/suzanna-linn/POLL2A.luau:21:13: warning: [W3003] Global 'option' is only used in the enclosing function 'onReset'; consider changing it to local
+tests/corpus/suzanna-linn/POLL2A.luau:29:12: warning: [W3004] Variable 'option' shadows a global variable used at line 21
+tests/corpus/suzanna-linn/POLL2A.luau:38:16: warning: [W3004] Variable 'option' shadows a global variable used at line 21
+tests/corpus/suzanna-linn/POLL2A.luau:62:18: warning: [W3004] Variable 'option' shadows a global variable used at line 21
+1 file(s), 0 error(s), 4 warning(s)

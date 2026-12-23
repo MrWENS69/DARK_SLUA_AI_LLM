@@ -1,0 +1,4 @@
+tests/corpus/suzanna-linn/M4SCRIPT1B.luau:106:31: warning: [W2001] this value can be nil ('number?') where 'number' is expected: test it first, or give a default with `or`
+tests/corpus/suzanna-linn/M4SCRIPT1B.luau:169:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+tests/corpus/suzanna-linn/M4SCRIPT1B.luau:172:15: warning: [W3007] Variable 'query' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 3 warning(s)

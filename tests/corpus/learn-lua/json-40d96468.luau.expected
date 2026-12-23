@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/json-40d96468.luau:5:18: warning: [W2001] Expected this to be '{{| id: any, value: any |}}' but got 'setmetatable<items, { __jsonhint: string }>'
+1 file(s), 0 error(s), 1 warning(s)
