@@ -188,8 +188,16 @@ jobs:
           cat SHA256SUMS.txt
           cd ..
           sh .github/packaging.sh "$TAG" dist/SHA256SUMS.txt dist
+      - name: The latest release, unless a newer version is already out
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name' > published.txt
+          echo "latest=$(sh .github/is-latest.sh "$TAG" < published.txt)" | tee -a "$GITHUB_OUTPUT"
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
+          make_latest: ${{ steps.latest.outputs.latest }}
           tag_name: ${{ needs.tag.outputs.name }}
           body_path: release-notes.md
           files: |

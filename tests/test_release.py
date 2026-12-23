@@ -182,6 +182,29 @@ class NextReleaseTest(unittest.TestCase):
         self.assertIn('release-notes.sh --sync "${TAG#v}" "$PREVIOUS"', workflow)
 
 
+@unittest.skipUnless(shutil.which("sh") and os.name != "nt", "needs sh and sort -V")
+class LatestReleaseTest(unittest.TestCase):
+    """.github/is-latest.sh: a release that comes out late does not take the place of a newer one."""
+
+    def latest(self, tag, *published):
+        done = subprocess.run(["sh", str(ROOT / ".github" / "is-latest.sh"), tag], input="".join(name + "\n" for name in published).encode(),
+                              stdout=subprocess.PIPE, check=True)
+        return done.stdout.decode().strip()
+
+    def test_versions_are_compared_not_dates(self):
+        self.assertEqual(self.latest("v0.1.0"), "true")
+        self.assertEqual(self.latest("v0.3.0", "v0.2.0", "v0.1.1"), "true")
+        self.assertEqual(self.latest("v0.2.0", "v0.3.0", "v0.1.1"), "false")
+        self.assertEqual(self.latest("v0.10.0", "v0.9.0"), "true")
+        self.assertEqual(self.latest("v0.2.10", "v0.2.9", "not-a-version"), "true")
+        self.assertEqual(self.latest("v0.2.0", "v0.2.0"), "true", "the same release published again")
+
+    def test_the_release_workflow_asks(self):
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertIn('sh .github/is-latest.sh "$TAG" < published.txt', workflow)
+        self.assertIn("make_latest: ${{ steps.latest.outputs.latest }}", workflow)
+
+
 @unittest.skipUnless(shutil.which("sh") and os.name != "nt", "needs sh, and a PATH that takes a script named gh")
 class RetryReleaseTest(unittest.TestCase):
     """.github/retry-release.sh: a release that found no machine starts again, a real failure does not."""
