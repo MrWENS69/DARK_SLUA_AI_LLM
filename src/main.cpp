@@ -1,0 +1,230 @@
+// sluaint: a linter for Second Life SLua scripts.
+#include "engine.h"
+#include "report.h"
+#include "util.h"
+
+#include <cstdio>
+#include <cstring>
+#include <optional>
+#include <string>
+#include <vector>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
+using namespace sluaint;
+
+static const char kUsage[] =
+    "sluaint [options] PATH...     check SLua scripts: files, directories (scanned for\n"
+    "                              *.luau, *.slua and *.lua), or - for standard input\n"
+    "\n"
+    "  --strict              warnings fail too\n"
+    "  --json                JSON report on standard output instead of text\n"
+    "  -q, --quiet           only the summary line\n"
+    "  --mode=MODE           type checking of a script that has no --!strict, --!nonstrict or\n"
+    "                        --!nocheck comment: nonstrict (default), strict or nocheck\n"
+    "  --solver=NAME         Luau type solver: old (default, as in the official editor tooling) or new\n"
+    "  --no-lint             skip the Luau lints (codes W30xx)\n"
+    "  --disable=CODE,...    never report these codes\n"
+    "  --stdin-name=NAME     the name shown for the script read from - (default: stdin.luau)\n"
+    "  -A, --assert          check the $[CODE] markers written in the scripts' comments (tests)\n"
+    "  --codes               list every diagnostic code (with --json: as data)\n"
+    "  -V, --version         version, with the pinned sources (--version alone: the number)\n"
+    "  -h, --help            this text\n"
+    "\n"
+    "Output: one line per finding, `path:line:col: error|warning: [CODE] message`, then a summary.\n"
+    "An error means the script cannot work as written; a warning that it very likely does not\n"
+    "do what was meant.\n"
+    "\n"
+    "Exit status: 0 clean, 1 at least one error (or warning with --strict), 2 the check could\n"
+    "not be done (unknown option, path not found, no script found).\n";
+
+static void say(const std::string& text)
+{
+    fwrite(text.data(), 1, text.size(), stdout);
+}
+
+static int usageError(const std::string& message)
+{
+    fprintf(stderr, "sluaint: %s\nTry 'sluaint --help'.\n", message.c_str());
+    return 2;
+}
+
+static std::vector<std::string> splitCodes(const std::string& list)
+{
+    std::vector<std::string> codes;
+    size_t start = 0;
+    while (start <= list.size())
+    {
+        size_t comma = list.find(',', start);
+        if (comma == std::string::npos)
+            comma = list.size();
+        if (comma > start)
+            codes.push_back(list.substr(start, comma - start));
+        start = comma + 1;
+    }
+    return codes;
+}
+
+int main(int argc, char** argv)
+{
+#ifdef _WIN32
+    // the same bytes on every platform: reports are compared in tests and read by programs
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stdin), _O_BINARY);
+#endif
+
+    Options options;
+    bool strict = false, json = false, quiet = false, assertMarkers = false, listCodes = false;
+    std::string stdinName = "stdin.luau";
+    std::vector<std::string> paths;
+    bool onlyPaths = false;
+
+    for (int i = 1; i < argc; ++i)
+    {
+        std::string arg = argv[i];
+        if (onlyPaths || arg == "-" || arg.empty() || arg[0] != '-')
+        {
+            paths.push_back(arg);
+            continue;
+        }
+        if (arg == "--")
+            onlyPaths = true;
+        else if (arg == "-h" || arg == "--help")
+        {
+            say(kUsage);
+            return 0;
+        }
+        else if (arg == "--version")
+        {
+            say(std::string(versionString()) + "\n");
+            return 0;
+        }
+        else if (arg == "-V")
+        {
+            say(longVersion());
+            return 0;
+        }
+        else if (arg == "--strict")
+            strict = true;
+        else if (arg == "--json")
+            json = true;
+        else if (arg == "-q" || arg == "--quiet")
+            quiet = true;
+        else if (arg == "-A" || arg == "--assert")
+            assertMarkers = true;
+        else if (arg == "--codes")
+            listCodes = true;
+        else if (arg == "--no-lint")
+            options.lint = false;
+        else if (arg == "--mode=nonstrict")
+            options.mode = TypeMode::Nonstrict;
+        else if (arg == "--mode=strict")
+            options.mode = TypeMode::Strict;
+        else if (arg == "--mode=nocheck")
+            options.mode = TypeMode::NoCheck;
+        else if (arg == "--solver=old")
+            options.newSolver = false;
+        else if (arg == "--solver=new")
+            options.newSolver = true;
+        else if (arg.compare(0, 10, "--disable=") == 0)
+        {
+            for (const std::string& code : splitCodes(arg.substr(10)))
+            {
+                if (!findCode(code))
+                    return usageError("unknown diagnostic code '" + code + "' (see sluaint --codes)");
+                options.disabled.insert(code);
+            }
+        }
+        else if (arg.compare(0, 13, "--stdin-name=") == 0 && arg.size() > 13)
+            stdinName = arg.substr(13);
+        else
+            return usageError("unknown option '" + arg + "'");
+    }
+
+    if (listCodes)
+    {
+        say(codesReport(json));
+        return 0;
+    }
+    if (paths.empty())
+        return usageError("give SLua scripts or directories to check");
+
+    Run run;
+    run.strict = strict;
+
+    // the scripts to check, in the order given; a directory expands to the scripts under it
+    struct Input
+    {
+        std::string path;
+        bool isStdin;
+    };
+    std::vector<Input> inputs;
+    for (const std::string& path : paths)
+    {
+        if (path == "-")
+            inputs.push_back({stdinName, true});
+        else if (isDirectory(path))
+        {
+            for (const std::string& script : findScripts(path))
+                inputs.push_back({script, false});
+        }
+        else if (isRegularFile(path))
+            inputs.push_back({path, false});
+        else
+            run.failures.push_back({path, "no such file or directory"});
+    }
+    if (inputs.empty())
+    {
+        for (const Failure& failure : run.failures)
+            fprintf(stderr, "sluaint: %s: %s\n", failure.path.c_str(), failure.error.c_str());
+        fprintf(stderr, "sluaint: no SLua script found (*.luau, *.slua, *.lua)\n");
+        return 2;
+    }
+
+    Engine engine(options);
+    if (!engine.startupError().empty())
+    {
+        fprintf(stderr, "sluaint: %s\n", engine.startupError().c_str());
+        return 2;
+    }
+
+    bool markersFailed = false;
+    std::string markerReport;
+    for (const Input& input : inputs)
+    {
+        std::optional<std::string> source = input.isStdin ? std::optional<std::string>(readAll(stdin)) : readFile(input.path);
+        if (!source)
+        {
+            run.failures.push_back({input.path, "cannot be read"});
+            continue;
+        }
+        FileResult result = engine.check(input.path, *source);
+        if (assertMarkers)
+        {
+            std::vector<std::string> problems = checkMarkers(result, *source);
+            for (const std::string& problem : problems)
+                markerReport += problem + "\n";
+            markerReport += input.path + (problems.empty() ? ": passed\n" : ": FAILED\n");
+            markersFailed = markersFailed || !problems.empty();
+        }
+        run.files.push_back(std::move(result));
+    }
+
+    if (assertMarkers)
+    {
+        say(markerReport);
+        for (const Failure& failure : run.failures)
+            say(failure.path + ": error: " + failure.error + "\n");
+        if (!run.failures.empty())
+            return 2;
+        return markersFailed ? 1 : 0;
+    }
+
+    say(json ? jsonReport(run, options) : textReport(run, quiet));
+    if (!run.failures.empty())
+        return 2;
+    return run.failed() ? 1 : 0;
+}

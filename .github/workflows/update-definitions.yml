@@ -1,9 +1,9 @@
 name: Update definitions
 
-# Every day: refresh definitions/ from secondlife/lsl-definitions, run the
-# tests, and open a pull request when Linden Lab changed something. A new pull
-# request closes the older sync pull requests it supersedes. Nothing reaches
-# the default branch without review.
+# Every day: refresh definitions/ from secondlife/lsl-definitions, rebuild
+# sluaint with them, run the tests, and open a pull request when Linden Lab
+# changed something. A new pull request closes the older sync pull requests it
+# supersedes. Nothing reaches the default branch without review.
 
 on:
   schedule:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
     steps:
@@ -39,9 +39,20 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Test with the new definitions
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.diff.outputs.changed == 'true'
-        run: python3 -m unittest discover -s tests -p 'test_*.py'
+        with:
+          path: build
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engine/VERSION.txt', 'CMakeLists.txt', 'cmake/**') }}
+      - name: Build and test with the new definitions
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          SLUAINT: build/sluaint
+          SLUAINT_REQUIRED: "1"
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSLUAINT_VERSION=definitions-check
+          cmake --build build --target sluaint --parallel 4
+          python3 -m unittest discover -s tests -p 'test_*.py'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.diff.outputs.changed == 'true'
         with:
