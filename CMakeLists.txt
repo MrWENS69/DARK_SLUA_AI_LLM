@@ -28,9 +28,14 @@ string(REGEX REPLACE "^__version__ = \"([^\"]+)\"$" "\\1" file_version "${versio
 if(NOT file_version)
     message(FATAL_ERROR "no version in sluaint/_version.py")
 endif()
-set(SLUAINT_VERSION "${file_version}" CACHE STRING "Version the binary reports (default: sluaint/_version.py)")
-if(NOT SLUAINT_VERSION)
-    set(SLUAINT_VERSION "${file_version}")
+# The cache only holds a version that was asked for: the one of the file is read at each
+# configuration, and a change of the file configures again, so that a build directory follows it.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sluaint/_version.py")
+set(SLUAINT_VERSION "" CACHE STRING "Version the binary reports (empty: the one of sluaint/_version.py)")
+if(SLUAINT_VERSION)
+    set(reported_version "${SLUAINT_VERSION}")
+else()
+    set(reported_version "${file_version}")
 endif()
 
 function(read_pin file key out)
@@ -117,7 +122,7 @@ add_executable(sluaint
 )
 target_include_directories(sluaint PRIVATE src)
 target_compile_definitions(sluaint PRIVATE
-    "SLUAINT_VERSION=\"${SLUAINT_VERSION}\""
+    "SLUAINT_VERSION=\"${reported_version}\""
     "SLUAINT_ENGINE_COMMIT=\"${SLUA_COMMIT}\""
     "SLUAINT_LUAU_VERSION=\"${SLUA_LUAU_VERSION}\""
     "SLUAINT_DEFINITIONS_COMMIT=\"${DEFINITIONS_COMMIT}\""
