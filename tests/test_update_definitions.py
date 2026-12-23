@@ -43,6 +43,8 @@ class BuildTest(unittest.TestCase):
         self.assertNotIn("sleep", say)
         email = self.doc["functions"]["ll.Email"]
         self.assertEqual((email["sleep"], email["requires-permission"]), (20.0, ["PERMISSION_DEBIT"]))
+        self.assertEqual(email["mono-sleep"], 0.0, "0 is a delay too, when it is not the other one")
+        self.assertNotIn("mono-sleep", say)
 
     def test_index_semantics(self):
         sub = self.doc["functions"]["ll.GetSubString"]

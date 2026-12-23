@@ -281,6 +281,10 @@ def build_doc(slua, lsl, links, commit, date):
             entry["lsl"] = "ll" + func["name"]
             if source.get("sleep"):
                 entry["sleep"] = float(source["sleep"])
+            # Linden Lab gives a second delay for scripts compiled to Mono where it is not the same, and
+            # does not say which one SLua applies: both are kept, --doc shows both.
+            if source.get("mono-sleep") is not None and float(source["mono-sleep"]) != float(source.get("sleep") or 0):
+                entry["mono-sleep"] = float(source["mono-sleep"])
             if source.get("energy") is not None:
                 entry["energy"] = float(source["energy"])
             for flag in ("pure", "experience", "linden-experience", "god-mode"):

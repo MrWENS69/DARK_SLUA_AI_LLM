@@ -182,4 +182,5 @@ Do not state these as facts; say that they need a test in-world.
 - Whether `http_response` and `dataserver` events reach the other scripts of
   the prim, as they do in LSL.
 - The forced delays of `ll` functions under SLua: `sluaint --doc` prints the
-  delay the definitions give, which is LSL's.
+  delay the definitions give, which is LSL's, and both when they give another
+  one for LSL compiled to Mono.
