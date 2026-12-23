@@ -90,6 +90,12 @@ test.case("a list that is not right fails with the number of the rule", function
     })
 end)
 
+test.case("a prim that is not there is an error, not a new one", function()
+    test.fails(function() test.prim(2) end, "there is no prim 2: the object has 1")
+    test.object().prims = 2
+    test.equal(test.prim(2).name, "Object")
+end)
+
 test.case("a test gives a prim its look, and reads it", function()
     test.prim():set({ PRIM_POINT_LIGHT, true, vector(1, 1, 1), 1, 10, 0.75 })
     ask("dimmed")

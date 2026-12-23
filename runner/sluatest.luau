@@ -556,7 +556,12 @@ end
 -- color, alpha, texture, repeats, offsets, rotation, fullbright, glow, shiny, bump. Every other
 -- parameter goes through prim:set({ PRIM_... }) and prim:get({ PRIM_... }).
 function test.prim(link, object)
-    return world.prim(object or world.objects[1], link or 1)
+    object, link = object or world.objects[1], link or 1
+    local count = world.prims(object)
+    if link > count then -- a prim made here would have seen nothing of what the script did
+        error(`there is no prim {link}: the object has {count}. Give it more before the script runs, test.object().prims = {link}`, 2)
+    end
+    return world.prim(object, link)
 end
 
 -- The objects, the default one first, with the ones the scripts rezzed.
