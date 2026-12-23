@@ -160,6 +160,23 @@ class CommandLineTest(BinaryTestCase):
         code, out, _ = run("--mode=strict", "-", stdin=b"--!nonstrict\n" + source)
         self.assertEqual(out, "1 file(s), 0 error(s), 0 warning(s)\n")
 
+    def test_no_rules(self):
+        code, out, _ = run("--no-rules", "tests/scripts/rules/zero_index.luau", "tests/scripts/rules/line_table.luau")
+        self.assertNotIn("[E1104]", out)
+        self.assertNotIn("[W4", out)
+        self.assertIn("[W3022]", out)
+
+    def test_line_table_cost_is_measured(self):
+        code, out, _ = run("tests/scripts/rules/line_table.luau")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out.splitlines()[0],
+            "tests/scripts/rules/line_table.luau:4:1: warning: [W4001] the top-level code has no instruction between "
+            "lines 4 and 265: a gap of more than 255 lines makes its line table take 828 bytes of script memory instead "
+            "of 4. Move the code of the top level into functions of its own, or the long comment, string or nested "
+            "function out of it",
+        )
+
     def test_new_solver_runs(self):
         code, out, _ = run("--solver=new", "tests/scripts/cli/error.luau")
         self.assertEqual(code, 1)
@@ -177,7 +194,9 @@ class CommandLineTest(BinaryTestCase):
         self.assertEqual(report["total"], {"files": 3, "errors": 1, "warnings": 1})
         self.assertFalse(report["ok"])
         self.assertEqual(report["failures"], [{"path": "missing.luau", "error": "no such file or directory"}])
-        self.assertEqual(report["options"], {"mode": "nonstrict", "solver": "old", "lint": True, "strict": True, "disabled": []})
+        self.assertEqual(
+            report["options"], {"mode": "nonstrict", "solver": "old", "lint": True, "rules": True, "strict": True, "disabled": []}
+        )
         self.assertRegex(report["engine"]["commit"], "^[0-9a-f]{40}$")
         self.assertRegex(report["definitions"]["commit"], "^[0-9a-f]{40}$")
         by_path = {entry["path"]: entry for entry in report["files"]}
@@ -219,7 +238,7 @@ class CommandLineTest(BinaryTestCase):
         self.assertIn(re.search(r"^Commit: (\w+)$", definitions, re.M).group(1), out)
         code, out, _ = run("--help")
         self.assertEqual(code, 0)
-        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--disable=CODE", "--assert", "--codes", "Exit status"):
+        for option in ("--strict", "--json", "--mode=MODE", "--solver=NAME", "--no-lint", "--no-rules", "--disable=CODE", "--assert", "--codes", "Exit status"):
             self.assertIn(option, out)
 
     def test_usage_errors(self):

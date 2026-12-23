@@ -24,6 +24,7 @@ struct Options
     bool newSolver = false;              // the old solver is what the official editor tooling runs
     TypeMode mode = TypeMode::Nonstrict; // default of a script without a --!strict / --!nonstrict / --!nocheck comment
     bool lint = true;
+    bool rules = true;                   // the Second Life specific checks (codes 4xxx and the errors they add)
     std::set<std::string> disabled;      // codes never reported
 };
 

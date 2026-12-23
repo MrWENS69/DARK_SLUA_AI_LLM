@@ -14,7 +14,10 @@ static const std::vector<CodeInfo> kCodes = {
     {"E1101", "UndefinedGlobal", Severity::Error, "A name that nothing defines: it is nil when the line runs."},
     {"E1102", "UnknownMember", Severity::Error, "A function or field that the library does not have: calling it fails."},
     {"E1103", "RemovedFromSLua", Severity::Error, "An LSL function that SLua removed from the ll table."},
+    {"E1104", "ZeroIndex", Severity::Error, "0 passed to an ll function that counts from 1: it raises an error."},
     {"E1105", "GlobalUsedBeforeAssignment", Severity::Error, "Top-level code reads a global before the line that assigns it."},
+    {"E1106", "UnknownEvent", Severity::Error, "LLEvents is given a name that is no SLua event: it raises an error."},
+    {"E1107", "MethodStyleHandler", Severity::Error, "An event handler defined with ':' instead of '.': LLEvents refuses it."},
 
     {"W2000", "TypeError", Severity::Warning, "A type error that has no code of its own."},
     {"W2001", "TypeMismatch", Severity::Warning, "A value of one type where another is expected."},
@@ -60,6 +63,14 @@ static const std::vector<CodeInfo> kCodes = {
     {"W3027", "IntegerParsing", Severity::Warning, "Luau lint: a number literal that loses precision."},
     {"W3028", "ComparisonPrecedence", Severity::Warning, "Luau lint: `not a == b` compares `not a` with b."},
     {"W3029", "RedundantNativeAttribute", Severity::Warning, "Luau lint: @native on a function of a native module."},
+
+    {"W4001", "LineTableMemory", Severity::Warning, "A gap of more than 255 lines inside a function inflates its line table in script memory."},
+    {"W4002", "UnknownOption", Severity::Warning, "A key that is no option of the dictionary parameter: it is ignored without an error."},
+    {"W4003", "MissingEventHandler", Severity::Warning, "A request whose answering event has no handler in the script."},
+    {"W4004", "AlwaysTrue", Severity::Warning, "A test on a number, string, uuid or vector: in Lua it is always true."},
+    {"W4005", "ZeroBasedArray", Severity::Warning, "An array read at index 0 or walked from 0: SLua arrays start at 1."},
+    {"W4006", "UnregisteredHandler", Severity::Warning, "A function named like an event that nothing registers: it is never called."},
+    {"W4007", "DetectedCount", Severity::Warning, "The parameter of a touch, collision or sensor handler used as a count: it is a table of DetectedEvent."},
 };
 
 const std::vector<CodeInfo>& allCodes()

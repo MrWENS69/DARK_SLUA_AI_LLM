@@ -27,6 +27,7 @@ static const char kUsage[] =
     "                        --!nocheck comment: nonstrict (default), strict or nocheck\n"
     "  --solver=NAME         Luau type solver: old (default, as in the official editor tooling) or new\n"
     "  --no-lint             skip the Luau lints (codes W30xx)\n"
+    "  --no-rules            skip the Second Life specific checks (codes W40xx, E1104, E1106, E1107)\n"
     "  --disable=CODE,...    never report these codes\n"
     "  --stdin-name=NAME     the name shown for the script read from - (default: stdin.luau)\n"
     "  -A, --assert          check the $[CODE] markers written in the scripts' comments (tests)\n"
@@ -119,6 +120,8 @@ int main(int argc, char** argv)
             listCodes = true;
         else if (arg == "--no-lint")
             options.lint = false;
+        else if (arg == "--no-rules")
+            options.rules = false;
         else if (arg == "--mode=nonstrict")
             options.mode = TypeMode::Nonstrict;
         else if (arg == "--mode=strict")

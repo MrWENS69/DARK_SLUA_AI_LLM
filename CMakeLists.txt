@@ -93,17 +93,23 @@ endfunction()
 
 embed(sluaint_definitions definitions/secondlife.d.luau)
 embed(sluaint_definitions_newsolver definitions/secondlife_newsolver.d.luau)
+embed(sluaint_reference definitions/slua_doc.json)
 
 # --- sluaint ----------------------------------------------------------------
 
 add_executable(sluaint
     src/main.cpp
+    src/bytecode.cpp
     src/diagnostics.cpp
     src/engine.cpp
+    src/json.cpp
+    src/reference.cpp
     src/report.cpp
+    src/rules.cpp
     src/util.cpp
     "${generated}/sluaint_definitions.cpp"
     "${generated}/sluaint_definitions_newsolver.cpp"
+    "${generated}/sluaint_reference.cpp"
 )
 target_include_directories(sluaint PRIVATE src)
 target_compile_definitions(sluaint PRIVATE
@@ -112,7 +118,8 @@ target_compile_definitions(sluaint PRIVATE
     "SLUAINT_LUAU_VERSION=\"${SLUA_LUAU_VERSION}\""
     "SLUAINT_DEFINITIONS_COMMIT=\"${DEFINITIONS_COMMIT}\""
 )
-target_link_libraries(sluaint PRIVATE Luau.Analysis Luau.Compiler Luau.Ast Luau.Config Luau.VM)
+# Luau.VM.Internals: the function prototypes of a loaded script, for the line table check
+target_link_libraries(sluaint PRIVATE Luau.Analysis Luau.Compiler Luau.Ast Luau.Config Luau.VM Luau.VM.Internals)
 if(MSVC)
     target_compile_options(sluaint PRIVATE /W4 /wd4100 /wd4244 /wd4267 /wd4324 /wd4458 /wd4702 /utf-8 /D_CRT_SECURE_NO_WARNINGS)
     set_target_properties(sluaint PROPERTIES LINK_FLAGS /STACK:8388608)      # the type checker recurses deeply
