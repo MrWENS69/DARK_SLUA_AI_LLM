@@ -6,8 +6,8 @@ name: Wiki
 # wiki is reviewed like the rest and cannot drift from the code. The page of
 # the diagnostic codes is generated (tools/gen_error_codes.py).
 #
-# GitHub only creates the wiki repository when its first page is written:
-# before the first run, open the Wiki tab once and save a page with any text.
+# GitHub creates the wiki repository with its first page. The workflow tries
+# to be that first page; when GitHub refuses, it says what to do.
 
 on:
   push:
@@ -43,11 +43,16 @@ jobs:
               exit 1
             fi
           done
-          if ! git clone --quiet --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" published 2>/dev/null; then
-            echo "::error::The wiki has no page yet. Open https://github.com/${GITHUB_REPOSITORY}/wiki, save a first page with any text, then run this workflow again."
-            exit 1
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          if git clone --quiet --depth 1 "$remote" published 2>/dev/null; then
+            find published -maxdepth 1 -type f -name '*.md' -delete
+          else
+            # No wiki repository yet: GitHub makes it with the first page. Try to be that first page.
+            echo "The wiki has no page yet: trying to create it with a first push"
+            mkdir published
+            git -C published init --quiet --initial-branch master
+            git -C published remote add origin "$remote"
           fi
-          find published -maxdepth 1 -type f -name '*.md' -delete
           cp wiki/*.md published/
           cd published
           git add -A
@@ -59,5 +64,8 @@ jobs:
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit --quiet -m "Pages of ${GITHUB_SHA}"
-          git push --quiet origin HEAD
+          if ! git push --quiet origin HEAD:master; then
+            echo "::error::GitHub refused the push. If the wiki has no page yet, GitHub only creates it from the web interface: open https://github.com/${GITHUB_REPOSITORY}/wiki, save a first page with any text, then run this workflow again."
+            exit 1
+          fi
           echo "Published: https://github.com/${GITHUB_REPOSITORY}/wiki"
