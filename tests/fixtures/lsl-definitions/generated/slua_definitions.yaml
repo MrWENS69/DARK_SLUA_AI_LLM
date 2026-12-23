@@ -1,0 +1,171 @@
+# Reduced copy, for the tests of update_definitions.py.
+version: 1.0.0
+base-classes:
+- name: DetectedEvent
+  comment: Event detection class
+  properties:
+  - name: index
+    type: number
+    comment: Index of the detected entity.
+  methods:
+  - name: getKey
+    parameters:
+    - name: self
+    return-type: uuid
+    comment: Returns the key of the detected object.
+    must-use: true
+  - name: __tostring
+    parameters:
+    - name: self
+    return-type: string
+type-aliases:
+- name: HttpRequestParams
+  definition: "{\n  method: string?,\n  mimetype: string?,\n}"
+  comment: HTTP request parameter table.
+  export: true
+classes:
+- name: LLEvents
+  comment: Event registration.
+  properties:
+  - name: listen
+    type: '((channel: number, name: string, id: uuid, msg: string) -> ())?'
+    comment: Triggered when a chat message is received.
+  - name: touch_start
+    type: LLMultiEventHandler?
+    comment: Triggered when an avatar first touches the object.
+  - name: state_entry
+    type: (() -> ())?
+    comment: Removed.
+  methods:
+  - name: 'on'
+    parameters:
+    - name: self
+    - name: event
+      type: LLMultiEventName
+    - name: callback
+      type: LLMultiEventHandler
+    return-type: LLMultiEventHandler
+    comment: Registers a handler.
+    overloads:
+    - parameters:
+      - name: self
+      - name: event
+        type: LLSingleEventName
+      - name: callback
+        type: LLEventHandler
+      return-type: LLEventHandler
+global-variables:
+- name: LLEvents
+  type: LLEvents
+  comment: The event singleton.
+functions:
+- name: tovector
+  parameters:
+  - name: val
+    type: string? | vector
+    comment: String to convert to a vector.
+  return-type: vector?
+  comment: Converts a string to a vector. Returns nil if invalid.
+  must-use: true
+- name: getfenv
+  comment: Get the scoped environment.
+  slua-removed: true
+modules:
+- name: lljson
+  comment: JSON library.
+  constants:
+  - name: 'null'
+    type: any
+    comment: A constant to pass for null.
+  functions:
+  - name: encode
+    parameters:
+    - name: value
+      type: any
+      comment: Value to serialize.
+    return-type: string
+    comment: Encodes a Lua value as JSON.
+- name: ll
+  comment: Second Life functions.
+  functions:
+  - name: Say
+    parameters:
+    - name: channel
+      type: number
+      comment: Chat channel.
+    - name: msg
+      type: string
+      comment: Text to say.
+    comment: Says msg on channel.
+  - name: GetSubString
+    parameters:
+    - name: src
+      type: string
+      comment: Source string.
+    - name: start_index
+      type: number
+      comment: Start.
+    - name: end_index
+      type: number
+      comment: End.
+    return-type: string
+    comment: Returns a substring.
+    must-use: true
+  - name: ListFindList
+    parameters:
+    - name: src
+      type: list
+      comment: List to search.
+    - name: test
+      type: list
+      comment: Elements to find.
+    return-type: number?
+    comment: Returns the index of test in src (nil if not found).
+    deprecated:
+      reason: Prefer dictionaries.
+      use: table.find
+  - name: Email
+    parameters:
+    - name: address
+      type: string
+      comment: Destination.
+    comment: Sends an email.
+  - name: SetTimerEvent
+    parameters:
+    - name: sec
+      type: number
+      comment: Interval.
+    comment: Sets the timer.
+  - name: PointAt
+    parameters:
+    - name: pos
+      type: vector
+      comment: Where to point.
+    comment: Not offered to scripts.
+- name: llcompat
+  comment: LSL compatible functions.
+  functions:
+  - name: SetTimerEvent
+    parameters:
+    - name: sec
+      type: number
+      comment: Interval.
+    comment: Sets the timer.
+    deprecated: true
+constants:
+- name: PUBLIC_CHANNEL
+  type: number
+  value: 0
+  comment: The open chat channel.
+- name: OLD_FLAG
+  type: number
+  value: 0x10
+  comment: An old flag.
+- name: REZ_TORQUE
+  type: number
+  value: 1
+  comment: Not offered to scripts.
+builtin-constants:
+- name: _VERSION
+  type: string
+  value: '"Luau"'

@@ -1,0 +1,3 @@
+Source: https://github.com/secondlife/lsl-definitions
+Commit: 680dd394246e35e014c55ead55dc192022c837d9
+Date: 2026-12-03

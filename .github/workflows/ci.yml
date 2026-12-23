@@ -4,9 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   hygiene:
@@ -14,7 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check required files
         run: |
           for f in LICENSE README.md SECURITY.md CONTRIBUTING.md; do
@@ -26,3 +33,26 @@ jobs:
           if git grep -nIiE "chris""tophe|wen""ner|not""ion\.(so|site|com)" -- . ':!.github/workflows/ci.yml'; then
             echo "Personal information found"; exit 1
           fi
+
+  python:
+    name: Python tools (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the oldest supported version, official image pinned by digest: runner images drop old builds over time
+          - python: "3.8"
+            image: python:3.8@sha256:d411270700143fa2683cc8264d9fa5d3279fd3b6afff62ae81ea2f9d070e390c
+          - python: "3.13"
+            image: python:3.13
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Unit tests (standard library only)
+        run: |
+          python --version
+          python -m unittest discover -v -s tests -p 'test_*.py'
