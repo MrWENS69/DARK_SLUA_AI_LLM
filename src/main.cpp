@@ -4,6 +4,7 @@
 #include "engine.h"
 #include "reference.h"
 #include "report.h"
+#include "runner.h"
 #include "util.h"
 
 #include <cstdio>
@@ -25,6 +26,9 @@ static const char kUsage[] =
     "sluaint --doc NAME...         the reference of functions, events, constants and types,\n"
     "                              offline: an exact name (ll.Say, llSay, listen, PUBLIC_CHANNEL,\n"
     "                              HttpRequestParams) or a prefix (ll.GetSub, PRIM_, lljson.)\n"
+    "sluaint --test PATH...        run test files (NAME.test.luau) against scripts, in Linden Lab's\n"
+    "                              SLua virtual machine, the ll functions simulated, time virtual\n"
+    "sluaint --run SCRIPT          start one script that way and say what it did\n"
     "\n"
     "  --strict              warnings fail too\n"
     "  --json                JSON on standard output instead of text (reports, --doc, --codes)\n"
@@ -51,7 +55,8 @@ static const char kUsage[] =
     "\n"
     "Exit status: 0 clean, 1 at least one error (or warning with --strict), 2 the check could\n"
     "not be done (unknown option, path not found, no script found). With --doc: 0 every name\n"
-    "found, 1 at least one name matched nothing.\n";
+    "found, 1 at least one name matched nothing. With --test: 0 every test passed, 1 at least one\n"
+    "failed.\n";
 
 static void say(const std::string& text)
 {
@@ -94,6 +99,7 @@ int main(int argc, char** argv)
     std::vector<std::string> paths;
     std::vector<std::string> docNames;
     bool onlyPaths = false, doc = false, showLongVersion = false, docExamples = false, docNotes = false;
+    bool runTestFiles = false, runOneScript = false;
     std::string definitions;
 
     for (int i = 1; i < argc; ++i)
@@ -130,6 +136,10 @@ int main(int argc, char** argv)
             listCodes = true;
         else if (arg == "--doc")
             doc = true; // every name after it is looked up
+        else if (arg == "--test")
+            runTestFiles = true;
+        else if (arg == "--run")
+            runOneScript = true;
         else if (arg == "--examples")
             docExamples = true;
         else if (arg == "--notes")
@@ -198,6 +208,19 @@ int main(int argc, char** argv)
     }
     if (docExamples || docNotes)
         return usageError("--examples and --notes go with --doc: sluaint --doc ll.HTTPRequest --examples");
+    if (runTestFiles || runOneScript)
+    {
+        RunnerOptions runnerOptions;
+        runnerOptions.json = json;
+        runnerOptions.quiet = quiet;
+        if (runTestFiles && runOneScript)
+            return usageError("--test runs test files, --run starts one script: not both");
+        if (paths.empty())
+            return usageError(runTestFiles ? "--test needs test files or a directory: sluaint --test tests/" : "--run needs a script: sluaint --run script.luau");
+        if (runOneScript && paths.size() != 1)
+            return usageError("--run starts one script");
+        return runTestFiles ? runTests(paths, runnerOptions) : runScript(paths[0], runnerOptions);
+    }
     if (paths.empty())
         return usageError("give SLua scripts or directories to check, or --doc NAME");
 

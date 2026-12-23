@@ -178,6 +178,7 @@ sluaint --strict script.luau        # warnings fail too (CI, assistants)
 sluaint --json src/ > report.json   # the report as data
 cat script.luau | sluaint -         # from standard input
 sluaint --doc ll.HTTPRequest        # the offline reference
+sluaint --test tests/               # run the tests of your scripts, in the SLua machine
 ```
 
 AI assistants:
@@ -203,6 +204,8 @@ sluaint [options] PATH...     check SLua scripts: files, directories (scanned fo
 sluaint --doc NAME...         the reference of functions, events, constants and types
 sluaint --doc NAME --examples the same, with real uses taken from published scripts
 sluaint --doc NAME --notes    the same, with the caveats and notes of Linden Lab's page
+sluaint --test PATH...        run test files (NAME.test.luau) in the SLua virtual machine
+sluaint --run SCRIPT          start one script that way and say what it did
 
   --strict              warnings fail too
   --json                JSON on standard output instead of text (reports, --doc, --codes)
@@ -309,6 +312,54 @@ that has some also has `examples`: a list of `{"source", "file", "line",
 name whose page has some also has `notes`: `{"page", "language" ("SLua" or
 "LSL"), "license", "sections": [{"heading", "text"}]}`, and the report has
 `notes_source`: `{"repository", "commit", "date", "attribution"}`.
+
+### sluaint --test
+
+A linter reads a script; `sluaint --test` runs it. A test is a Luau file
+named `NAME.test.luau` that loads scripts, sends them events, lets time pass
+and checks what they did:
+
+```luau
+test.case("the owner opens the door, and it closes by itself", function()
+    local door = test.load("door.luau")
+    door:touch(test.OWNER)
+    test.equal(#door:calls("SetLocalRot"), 1, "opened")
+    test.advance(11)
+    test.equal(#door:calls("SetLocalRot"), 2, "closed after 10 seconds")
+end)
+```
+
+```
+$ sluaint --test door.test.luau
+door.test.luau: the owner opens the door, and it closes by itself: passed
+1 test(s), 0 failure(s)
+```
+
+The script runs in **Linden Lab's own SLua machine**, the executor and the
+harness of the SLua sources `sluaint` is built from: the real compiler,
+`LLEvents`, `LLTimers`, the 128 KiB memory limit, the real error messages.
+A script that passes 0 to `ll.GetSubString` fails there with "passed 0 when a
+1-based index was expected", the very error `E1104` warns about, and one that
+takes too much memory is stopped by the machine.
+
+What a simulator supplies around the machine is played by a library of
+`sluaint`, [`runner/sluatest.luau`](runner/sluatest.luau): every `ll`
+function is recorded and answered, by a small model of the world (chat and
+listeners, timers, link messages between the scripts of an object, notecards,
+HTTP both ways, permissions and attachments, the linkset data) or by a
+default of the type it returns, and a test replaces any answer with
+`test.stub`. Time is virtual: an hour of timers takes a fraction of a second.
+
+`sluaint --run script.luau` starts one script that way, without a test, and
+says what it printed, which functions it called and the memory it uses. The
+nine templates of the skill ship with their tests, in
+`skills/slua-dev/templates/tests/`. The whole library is described in the
+[wiki](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki/Testing-scripts).
+`--json` gives the results as data; the exit status is 0 when every test
+passed, 1 when one failed, 2 when nothing could be run.
+
+A passing test says the logic is right. It does not replace a try in-world:
+there is no physics, no inventory but notecards, no other object.
 
 ## Building
 

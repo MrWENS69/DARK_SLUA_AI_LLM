@@ -117,11 +117,27 @@ class CheckerTest(unittest.TestCase):
     def test_the_slua_of_the_pages_passes_strict(self):
         count = 0
         for path in pages():
+            if path.name == "Testing-scripts.md":
+                continue                               # its blocks are tests: see the next test
             for block in re.findall(r"^```luau\n(.*?)^```", path.read_text(encoding="utf-8"), re.S | re.M):
                 code, report = run(block, "--strict")
                 self.assertEqual(code, 0, "%s:\n%s\n%s" % (path.name, block, report))
                 count += 1
         self.assertGreater(count, 0)
+
+    def test_the_test_of_the_page_passes_as_the_page_shows(self):
+        """The first test of Testing-scripts is run for real, on the template it is about."""
+        page = (WIKI / "Testing-scripts.md").read_text(encoding="utf-8")
+        block = re.search(r"^```luau\n(.*?)^```", page, re.S | re.M).group(1)
+        shown = re.search(r"^```\n\$ sluaint --test door\.test\.luau\n(.*?)^```", page, re.S | re.M).group(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            (pathlib.Path(tmp) / "door.test.luau").write_bytes(block.encode("utf-8"))
+            (pathlib.Path(tmp) / "door.luau").write_bytes((ROOT / "skills" / "slua-dev" / "templates" / "door.luau").read_bytes())
+            done = subprocess.run([BINARY, "--test", "door.test.luau"], cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(done.stdout.decode("utf-8"), shown)
+            self.assertEqual(done.returncode, 0)
+            checked = subprocess.run([BINARY, "--strict", "door.test.luau"], cwd=tmp, stdout=subprocess.PIPE)
+            self.assertEqual(checked.returncode, 0, checked.stdout.decode("utf-8"))
 
     def test_the_codes_named_for_the_lsl_habits_are_the_ones_reported(self):
         page = (WIKI / "From-LSL-to-SLua.md").read_text(encoding="utf-8")

@@ -44,10 +44,17 @@ compiles and runs but very likely does not do what was meant.
 5. **Fix every error. Read every warning** and either fix it or explain in one
    sentence why it is intended. `--strict` makes warnings fail on purpose.
    `references/error-codes.md` says what to do about each code.
-6. **Repeat until the summary says `0 error(s), 0 warning(s)`**, then give
+6. **Test what can be tested without the grid.** Write `NAME.test.luau` next
+   to the script, one `test.case` per behaviour that was asked for, and run
+   `sluaint --test NAME.test.luau`: the script runs in Linden Lab's SLua
+   machine, the `ll` functions are simulated, time is virtual.
+   `references/testing.md`, section 1b, has the functions of a test, and
+   `templates/tests/` a test for each template.
+7. **Repeat until the summary says `0 error(s), 0 warning(s)`**, then give
    the script to the human together with that line and what to test in-world:
    each behaviour they asked for, as the steps to see it (touch as the owner,
-   touch as someone else, reset the script, wait for the timer).
+   touch as someone else, reset the script, wait for the timer), and say
+   which of them your tests already cover.
    `references/testing.md` has the questions to ask the script first and the
    shape of that test plan.
 
@@ -134,4 +141,5 @@ the LSL original.
   an HTTP client and an HTTP server, storage in the linkset data, a HUD that
   asks its wearer for permissions and takes the mouselook click, and two
   scripts that talk to each other through link messages (`link_core.luau`
-  owns the state, `link_menu.luau` shows the dialog).
+  owns the state, `link_menu.luau` shows the dialog). `templates/tests/`
+  holds a test file for each of them, run by `sluaint --test`.

@@ -113,6 +113,47 @@
         "copts.debugLevel = 1;",
         "copts.libraryMemberConstantCb = &luauSL_lookup_constant_cb;"
       ]
+    },
+    {
+      "id": "harness-manager-api",
+      "used-by": ["src/runner.cpp", "runner/sluatest.luau"],
+      "statement": "The harness of the SLua sources gives a manager script an object with spawn, define, step, run_for, run_until_idle and time, and each script a handle with post, sleep, fault, used_memory, reset, remove and stats.",
+      "file": "Executor/include/Luau/Harness.h",
+      "contains": [
+        "static int harness_spawn(lua_State* L);",
+        "static int harness_define(lua_State* L);",
+        "static int harness_run_until_idle(lua_State* L);",
+        "static int script_post(lua_State* L);",
+        "static int script_reset(lua_State* L);",
+        "static int script_used_memory(lua_State* L);",
+        "using HarnessAssetProvider = bool (*)(void* ctx, const char* name, std::string& asset, std::string& error);"
+      ]
+    },
+    {
+      "id": "harness-status-and-faults",
+      "used-by": ["runner/sluatest.luau"],
+      "statement": "A script handle reads as faulted, sleeping, running or idle; a fault has a kind, runtime or out_of_memory among them; ll.Die ends a script with the fault text 'script died'; an ll function nobody defined raises 'is not implemented in this harness'.",
+      "file": "Executor/src/Harness.cpp",
+      "contains": [
+        "return \"faulted\";",
+        "return \"sleeping\";",
+        "return hasPending() ? \"running\" : \"idle\";",
+        "return \"runtime\";",
+        "return \"out_of_memory\";",
+        "script->setFault(FaultKind::Runtime, \"script died\");",
+        "luaL_error(L, \"ll.%s is not implemented in this harness\", short_name);",
+        "static const char* const type_names[] = {\"output\", \"fault\", \"log\"};"
+      ]
+    },
+    {
+      "id": "harness-time-is-real",
+      "used-by": ["src/runner.cpp: the virtual clock", "runner/sluatest.luau: test.advance"],
+      "statement": "The harness reads the real clock, and LLTimers reads the clock provider of the host: sluaint gives a virtual clock as provider and posts the timer events itself, so that a test does not wait.",
+      "file": "Executor/src/Harness.cpp",
+      "contains": [
+        "double Harness::now() const",
+        "return lua_clock();"
+      ]
     }
   ]
 }
