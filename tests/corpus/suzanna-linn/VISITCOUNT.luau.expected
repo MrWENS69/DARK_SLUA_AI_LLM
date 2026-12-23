@@ -1,0 +1,5 @@
+tests/corpus/suzanna-linn/VISITCOUNT.luau:202:22: warning: [W2005] Cannot call a value of type {any} in union: {any} | {any}
+tests/corpus/suzanna-linn/VISITCOUNT.luau:234:17: warning: [W2003] key 'day' not found in typeof(string)
+tests/corpus/suzanna-linn/VISITCOUNT.luau:253:12: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/VISITCOUNT.luau:310:1: warning: [W2005] Cannot call a value of the union type: | (number, number) -> () | (number) -> () We are unable to determine the appropriate result type for such a call.
+1 file(s), 0 error(s), 4 warning(s)

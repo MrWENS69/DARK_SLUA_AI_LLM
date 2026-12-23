@@ -1,0 +1,4 @@
+tests/corpus/learn-lua/from-lsl-8f4c372c.luau:2:4: error: [E1101] 'x' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/from-lsl-8f4c372c.luau:4:8: error: [E1101] 'x' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/from-lsl-8f4c372c.luau:11:7: error: [E1105] global 'count' is read here before line 12 assigns it: it is still nil
+1 file(s), 3 error(s), 0 warning(s) -> FAIL

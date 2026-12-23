@@ -1,0 +1,17 @@
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:6:15: warning: [W3007] Variable 'toucher' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:6:25: warning: [W3022] Member 'll.DetectedKey' is deprecated, use 'getKey' instead
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:7:15: warning: [W3022] Member 'll.DetectedName' is deprecated, use 'getName' instead
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:16:15: warning: [W3007] Variable 'toucher' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:24:10: warning: [W3021] Duplicate function definition: 'touch_start' also defined on line 4
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:24:10: warning: [W4006] function 'touch_start' is never called: SLua does not call a function because of its name. Register it: LLEvents:on("touch_start", touch_start)
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:25:11: warning: [W3007] Variable 'toucher' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:25:21: warning: [W3022] Member 'll.DetectedKey' is deprecated, use 'getKey' instead
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:25:36: error: [E1104] index 0 does not exist: ll.DetectedKey counts from 1 in SLua (1 is the first element, -1 the last)
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:26:11: warning: [W3022] Member 'll.DetectedName' is deprecated, use 'getName' instead
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:26:27: error: [E1104] index 0 does not exist: ll.DetectedName counts from 1 in SLua (1 is the first element, -1 the last)
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:32:10: warning: [W3021] Duplicate function definition: 'LLEvents.touch_start' also defined on line 14
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:33:11: warning: [W3007] Variable 'toucher' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:40:10: warning: [W3021] Duplicate function definition: 'LLEvents.touch_start' also defined on line 14
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:41:5: warning: [W3003] Global 'one' is only used in the enclosing function 'touch_start'; consider changing it to local
+tests/corpus/suzanna-linn/MULTIEVENTS.luau:42:11: warning: [W3007] Variable 'toucher' is never used; prefix with '_' to silence
+1 file(s), 2 error(s), 14 warning(s) -> FAIL

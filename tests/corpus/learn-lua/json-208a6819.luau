@@ -1,0 +1,1 @@
+lljson.encode({})  -- '{}'

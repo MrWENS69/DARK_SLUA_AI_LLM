@@ -1,0 +1,2 @@
+tests/corpus/suzanna-linn/TEXT.luau:20:9: warning: [W3022] Member 'll.SetPrimitiveParams' is deprecated, use 'll.SetLinkPrimitiveParamsFast' instead
+1 file(s), 0 error(s), 1 warning(s)

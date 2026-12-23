@@ -1,0 +1,6 @@
+Source: https://github.com/secondlife/create
+Commit: b87dd794787d8f327e5a07c0dbe9a553d092c6cf
+Date: 2026-10-23
+License: CC0-1.0 (see LICENSE in this folder)
+Copyright: Linden Research, Inc., which dedicates the code examples of its documentation to the public domain
+Content: the SLua code examples of Linden Lab's guide (create.secondlife.com/script/learn-lua), one file per code block, copied byte for byte.

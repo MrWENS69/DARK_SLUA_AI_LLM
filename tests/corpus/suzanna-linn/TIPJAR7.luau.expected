@@ -1,0 +1,4 @@
+tests/corpus/suzanna-linn/TIPJAR7.luau:7:7: warning: [W3007] Variable 'payPrice' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/TIPJAR7.luau:35:32: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/TIPJAR7.luau:57:33: warning: [W2001] Expected this to be '(number, number) -> ()', but got 'number'
+1 file(s), 0 error(s), 3 warning(s)

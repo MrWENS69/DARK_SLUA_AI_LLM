@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/timers-23aa94bd.luau:12:21: warning: [W2001] Expected this to be '(number, number) -> ()' but got 'setmetatable<counter, {| __call: (any, any, any) -> (...any) |}>'
+1 file(s), 0 error(s), 1 warning(s)

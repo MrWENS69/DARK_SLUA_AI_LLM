@@ -1,0 +1,5 @@
+tests/corpus/suzanna-linn/S19XPCALL.luau:3:5: error: [E1101] '_' is not defined: it is nil when this line runs
+tests/corpus/suzanna-linn/S19XPCALL.luau:3:5: warning: [W3011] Placeholder value '_' is read here; consider using a named variable
+tests/corpus/suzanna-linn/S19XPCALL.luau:8:5: error: [E1101] '_' is not defined: it is nil when this line runs
+tests/corpus/suzanna-linn/S19XPCALL.luau:8:5: warning: [W3011] Placeholder value '_' is read here; consider using a named variable
+1 file(s), 2 error(s), 2 warning(s) -> FAIL

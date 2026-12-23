@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/from-lsl-e49c70c6.luau:5:7: warning: [W3007] Variable 'x' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

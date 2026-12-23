@@ -1,0 +1,8 @@
+tests/corpus/learn-lua/from-lsl-a521cfde.luau:2:7: warning: [W3007] Variable 'health' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a521cfde.luau:3:7: warning: [W3007] Variable 'damage' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a521cfde.luau:4:7: warning: [W3007] Variable 'name' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a521cfde.luau:5:7: warning: [W3007] Variable 'pos' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a521cfde.luau:6:7: warning: [W3007] Variable 'rot' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a521cfde.luau:7:7: warning: [W3007] Variable 'k' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a521cfde.luau:8:7: warning: [W3007] Variable 'items' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 7 warning(s)

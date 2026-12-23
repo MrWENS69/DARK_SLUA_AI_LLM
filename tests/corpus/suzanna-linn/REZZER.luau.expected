@@ -1,0 +1,2 @@
+tests/corpus/suzanna-linn/REZZER.luau:18:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+1 file(s), 0 error(s), 1 warning(s)

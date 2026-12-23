@@ -1,0 +1,3 @@
+tests/corpus/learn-lua/from-lsl-6ba62ef4.luau:5:10: warning: [W3008] Function 'myFunction' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-6ba62ef4.luau:7:11: warning: [W3007] Variable 'temp' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 2 warning(s)

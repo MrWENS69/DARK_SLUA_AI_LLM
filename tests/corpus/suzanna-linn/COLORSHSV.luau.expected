@@ -1,0 +1,4 @@
+tests/corpus/suzanna-linn/COLORSHSV.luau:4:7: warning: [W3007] Variable 'red' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/COLORSHSV.luau:5:7: warning: [W3007] Variable 'white' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/COLORSHSV.luau:6:7: warning: [W3007] Variable 'black' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 3 warning(s)

@@ -1,0 +1,14 @@
+tests/corpus/learn-lua/from-lsl-96575b04.luau:1:1: error: [E1001] Incomplete statement: expected assignment or a function call
+tests/corpus/learn-lua/from-lsl-96575b04.luau:2:18: error: [E1001] Expected identifier when parsing expression, got 'or'
+tests/corpus/learn-lua/from-lsl-96575b04.luau:2:18: warning: [W3005] A new statement is on the same line; add semi-colon on previous statement to silence
+tests/corpus/learn-lua/from-lsl-96575b04.luau:2:21: error: [E1001] Expected identifier when parsing expression, got '0'
+tests/corpus/learn-lua/from-lsl-96575b04.luau:4:26: error: [E1001] Expected identifier when parsing expression, got 'or'
+tests/corpus/learn-lua/from-lsl-96575b04.luau:4:26: warning: [W3005] A new statement is on the same line; add semi-colon on previous statement to silence
+tests/corpus/learn-lua/from-lsl-96575b04.luau:4:29: error: [E1001] Incomplete statement: expected assignment or a function call
+tests/corpus/learn-lua/from-lsl-96575b04.luau:5:30: error: [E1001] Expected identifier when parsing expression, got 'or'
+tests/corpus/learn-lua/from-lsl-96575b04.luau:5:30: warning: [W3005] A new statement is on the same line; add semi-colon on previous statement to silence
+tests/corpus/learn-lua/from-lsl-96575b04.luau:5:33: error: [E1001] Incomplete statement: expected assignment or a function call
+tests/corpus/learn-lua/from-lsl-96575b04.luau:6:46: error: [E1001] Expected identifier when parsing expression, got 'or'
+tests/corpus/learn-lua/from-lsl-96575b04.luau:6:46: warning: [W3005] A new statement is on the same line; add semi-colon on previous statement to silence
+tests/corpus/learn-lua/from-lsl-96575b04.luau:6:49: warning: [W2005] Cannot call a value of type uuid
+1 file(s), 8 error(s), 5 warning(s) -> FAIL

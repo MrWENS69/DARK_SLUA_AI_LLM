@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/timers-0b88df2e.luau:6:7: warning: [W3007] Variable 'success' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

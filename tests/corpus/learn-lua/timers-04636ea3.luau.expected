@@ -1,0 +1,4 @@
+tests/corpus/learn-lua/timers-04636ea3.luau:1:21: error: [E1101] 'callback' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/timers-04636ea3.luau:2:21: error: [E1101] 'callback' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/timers-04636ea3.luau:3:21: error: [E1101] 'callback' is not defined: it is nil when this line runs
+1 file(s), 3 error(s), 0 warning(s) -> FAIL

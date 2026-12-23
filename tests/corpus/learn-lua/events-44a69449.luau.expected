@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/events-44a69449.luau:10:7: warning: [W3007] Variable 'listenHandler' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

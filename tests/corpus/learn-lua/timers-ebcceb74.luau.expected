@@ -1,0 +1,2 @@
+tests/corpus/learn-lua/timers-ebcceb74.luau:2:7: warning: [W3007] Variable 'handler' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 1 warning(s)

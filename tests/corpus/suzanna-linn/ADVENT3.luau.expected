@@ -1,0 +1,3 @@
+tests/corpus/suzanna-linn/ADVENT3.luau:12:16: warning: [W3008] Function 'uuid2byteString' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/ADVENT3.luau:47:15: warning: [W3004] Variable 'name' shadows previous declaration at line 46
+1 file(s), 0 error(s), 2 warning(s)

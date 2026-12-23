@@ -1,0 +1,4 @@
+tests/corpus/suzanna-linn/SLIDER2C.luau:17:11: warning: [W3004] Variable 'slider' shadows a global variable used at line 69
+tests/corpus/suzanna-linn/SLIDER2C.luau:39:15: warning: [W3004] Variable 'slider' shadows a global variable used at line 69
+tests/corpus/suzanna-linn/SLIDER2C.luau:69:9: warning: [W3003] Global 'slider' is only used in the enclosing function 'newSliderBar'; consider changing it to local
+1 file(s), 0 error(s), 3 warning(s)

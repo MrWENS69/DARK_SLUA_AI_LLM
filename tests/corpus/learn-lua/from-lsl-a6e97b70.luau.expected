@@ -1,0 +1,4 @@
+tests/corpus/learn-lua/from-lsl-a6e97b70.luau:3:7: warning: [W3007] Variable 'greeting' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a6e97b70.luau:5:7: warning: [W3007] Variable 'len' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/from-lsl-a6e97b70.luau:6:7: warning: [W3007] Variable 'sub' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 3 warning(s)

@@ -1,10 +1,14 @@
 """The third-party corpus: sluaint must say about each script exactly what its .expected file holds."""
 
+import hashlib
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -21,14 +25,25 @@ class SourcesTest(unittest.TestCase):
         self.assertEqual(folders, sorted(import_examples.SOURCES))
         for name, source in import_examples.SOURCES.items():
             folder = import_examples.CORPUS / name
-            self.assertRegex(source["commit"], "^[0-9a-f]{40}$")
+            commit, date = import_examples.read_pin(name)
+            self.assertRegex(commit or "", "^[0-9a-f]{40}$", name)
+            self.assertRegex(date or "", r"^\d{4}-\d{2}-\d{2}$", name)
             self.assertIn(source["license"], ("MIT", "CC0-1.0", "Apache-2.0"), name)
-            self.assertEqual((folder / "SOURCE.txt").read_text(encoding="utf-8"), import_examples.source_text(name, source))
+            self.assertEqual((folder / "SOURCE.txt").read_text(encoding="utf-8"), import_examples.source_text(name, source, commit, date))
             self.assertGreater(len((folder / "LICENSE").read_bytes()), 500, name)
-            wanted = sorted(pathlib.PurePosixPath(path).name for path in source["files"])
             found = sorted(path.name for path in folder.iterdir() if path.suffix in import_examples.SCRIPT_SUFFIXES)
-            self.assertEqual(found, wanted, name)
-            for script in wanted:
+            wanted = []
+            for path in source.get("files", []):
+                base = pathlib.PurePosixPath(path)
+                wanted.append(base.stem + source["suffix"] if source.get("suffix") else base.name)
+            if source.get("blocks"):
+                self.assertGreater(len(found), 20, name)
+                for script in found:           # a block is named after its page and the hash of its text
+                    digest = hashlib.sha256((folder / script).read_bytes()).hexdigest()[:8]
+                    self.assertTrue(script.endswith("-%s.luau" % digest), script)
+            else:
+                self.assertEqual(found, sorted(wanted), name)
+            for script in found:
                 self.assertTrue((folder / (script + ".expected")).is_file(), script)
 
     def test_the_readme_and_the_notice_list_every_source(self):
@@ -38,10 +53,68 @@ class SourcesTest(unittest.TestCase):
                 self.assertIn("`%s/`" % name, text, document.name)
                 self.assertIn("https://github.com/" + source["repo"], text, document.name)
 
-    def test_unsafe_paths_are_refused(self):
-        source = dict(import_examples.SOURCES["nexiitext5"], files=["../outside.luau"])
-        with self.assertRaises(ValueError):
-            import_examples.read_source("nexiitext5", source, str(ROOT))
+    def test_code_blocks(self):
+        page = (
+            "Text\n\n```luau\nlocal a = 1\n```\n\n```lsl\ninteger a = 1;\n```\n\n"
+            "<Fragment slot=\"Lua\">\n  ```lua\n  if a then\n      print(a)\n  end\n  ```\n</Fragment>\n\n"
+            "````luau\nprint(\"```\")\n````\n\n```luau\n\n```\n```\nno language\n```\n"
+        )
+        self.assertEqual(
+            import_examples.code_blocks(page),
+            ["local a = 1\n", "if a then\n    print(a)\nend\n", 'print("```")\n'],
+        )
+
+    def test_collect_names_files_blocks_and_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = pathlib.Path(tmp)
+            (tree / "docs").mkdir()
+            (tree / "docs" / "ONE.txt").write_bytes(b"print(1)\n")
+            (tree / "docs" / "TWO.txt").write_bytes(b"print(2)\n")
+            (tree / "docs" / "page.one.md").write_text("```luau\nprint(3)\n```\n", encoding="utf-8")
+            source = {"files": ["docs/ONE.txt"], "suffix": ".luau", "candidates": "docs/*.txt", "blocks": ["docs/*.md"]}
+            scripts, candidates = import_examples.collect("test", source, tree)
+            digest = hashlib.sha256(b"print(3)\n").hexdigest()[:8]
+            self.assertEqual(scripts, {"ONE.luau": b"print(1)\n", "page-%s.luau" % digest: b"print(3)\n"})
+            self.assertEqual(candidates, ["docs/TWO.txt"])
+            for bad in ("../outside.luau", "/etc/passwd", "a/../../b"):
+                with self.assertRaises(ValueError):
+                    import_examples.collect("test", {"files": [bad]}, tree)
+
+    def test_a_source_without_a_pin_must_be_given_one(self):
+        with mock.patch.object(import_examples, "read_pin", lambda name: (None, None)):
+            with self.assertRaisesRegex(ValueError, "has no pin yet"):
+                import_examples.import_source("nexiitext5", import_examples.SOURCES["nexiitext5"], None, None, False)
+
+    def test_latest_moves_the_pin_only_when_a_script_changed(self):
+        name = "read-notecard-sync"
+        source = import_examples.SOURCES[name]
+        with tempfile.TemporaryDirectory() as tmp:
+            corpus = pathlib.Path(tmp) / "corpus"
+            shutil.copytree(import_examples.CORPUS / name, corpus / name)
+            upstream = pathlib.Path(tmp) / "upstream"
+            upstream.mkdir()
+            (upstream / "LICENSE").write_bytes(b"the license")
+            (upstream / "read_notecard.lua").write_bytes((corpus / name / "read_notecard.lua").read_bytes())
+            (upstream / "another.lua").write_bytes(b"print(1)\n")
+            before = (corpus / name / "SOURCE.txt").read_bytes()
+            head = ("f" * 40, "2030-01-02")
+            with mock.patch.object(import_examples, "CORPUS", corpus), \
+                    mock.patch.object(import_examples, "describe", lambda directory: head):
+                line = import_examples.import_source(name, source, None, str(upstream), True)
+                self.assertIn("unchanged at", line)
+                self.assertIn("upstream files not in the corpus: another.lua", line)
+                self.assertEqual((corpus / name / "SOURCE.txt").read_bytes(), before)
+
+                (upstream / "read_notecard.lua").write_bytes(b"print(2)\n")
+                (corpus / name / "gone.lua").write_bytes(b"print(3)\n")
+                (corpus / name / "gone.lua.expected").write_bytes(b"report\n")
+                line = import_examples.import_source(name, source, None, str(upstream), True)
+                self.assertIn("1 script(s) from %s at ffffffffffff (was " % source["repo"], line)
+                self.assertEqual(import_examples.read_pin(name), head)
+                self.assertEqual((corpus / name / "read_notecard.lua").read_bytes(), b"print(2)\n")
+                self.assertEqual((corpus / name / "LICENSE").read_bytes(), b"the license")
+                self.assertFalse((corpus / name / "gone.lua").exists())
+                self.assertFalse((corpus / name / "gone.lua.expected").exists())
 
 
 class ExpectedTest(unittest.TestCase):

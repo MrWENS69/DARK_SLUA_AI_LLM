@@ -25,13 +25,13 @@ private project.
 | `sluaint/` | The Python launcher (`launcher.py`) and the version (`_version.py`, read by CMake and by `pyproject.toml`). Standard library only. |
 | `tools/update_definitions.py`, `miniyaml.py` | Refresh `definitions/` from secondlife/lsl-definitions. `miniyaml.py` reads the YAML subset those files use and refuses anything else. |
 | `tools/update_engine.py` | Moves `engine/VERSION.txt` to a commit of secondlife/slua (read with git, the archive hashed) and checks `engine/FACTS.json` against the new sources. |
-| `tools/import_examples.py` | Refreshes `tests/corpus/` from the commits pinned in it, and rewrites the `.expected` files (`--refresh-expected` only does that). |
+| `tools/import_examples.py` | Refreshes `tests/corpus/` from the commit pinned in the `SOURCE.txt` of each folder (`--latest`: from the head of each repository, when a script changed there), and rewrites the `.expected` files (`--refresh-expected` only does that). |
 | `tools/gen_error_codes.py` | Regenerates `skills/slua-dev/references/error-codes.md` from `sluaint --codes --json`; holds the "what to do" of each code. |
 | `tests/scripts/` | The corpus with assertion markers. One folder per area: `core/`, `rules/`, `cli/`. |
 | `tests/corpus/` | Third-party scripts, byte for byte, with `.expected` reports. Generated, never hand-edited. |
 | `tests/test_*.py` | `unittest` suites: the binary (`test_sluaint.py`), the corpus, the skill, the launcher, the tools. |
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop, the verified facts, the code table, templates. |
-| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), `update-definitions.yml` and `update-engine.yml` (daily syncs with Linden Lab's repositories; each opens a pull request through `.github/open-sync-pr.sh`), `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
+| `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, apart: its runners are often missing for hours), `update-definitions.yml` and `update-engine.yml` (daily syncs with Linden Lab's repositories) and `update-corpus.yml` (weekly refresh of the third-party corpus); each opens a pull request through `.github/open-sync-pr.sh`, `release.yml` (tags and publishes a version that reached main), `dependabot-auto-merge.yml`. |
 
 ## Build and test
 
@@ -121,9 +121,18 @@ does. A new rule about the runtime adds its fact.
 Real-world code in `tests/corpus/` comes from public repositories under a
 license that allows it (MIT, CC0, Apache-2.0), never from a private project
 and never from a repository without an explicit license. The code stays as
-published, with the `LICENSE` of its repository and a `SOURCE.txt`. A new
-source is a new entry of `SOURCES` in `tools/import_examples.py`, a row in
-`tests/corpus/README.md` and in `NOTICE.md`.
+published, with the `LICENSE` of its repository and a `SOURCE.txt` that pins
+the commit. A new source is a new entry of `SOURCES` in
+`tools/import_examples.py`, imported once with `--latest` or `--ref`, a row
+in `tests/corpus/README.md` and in `NOTICE.md`.
+
+A source lists its files by name: a script that stops parsing must show in
+its report, not vanish from the corpus. `--latest` names the files that
+appeared upstream next to them; add the ones that are SLua scripts to the
+list. The weekly workflow runs `--latest` and opens the pull request: read
+the diff of the `.expected` files before merging. A change there that comes
+from the guides of Linden Lab or of Suzanna Linn usually means SLua itself
+changed: check that the definitions and the engine followed.
 
 ## Commits and releases
 

@@ -90,10 +90,13 @@ SOFTWARE.
 Files: `tests/corpus/`. Scripts copied byte for byte by
 `tools/import_examples.py` from the public repositories below, each at the
 commit named in the `SOURCE.txt` of its folder, next to the `LICENSE` file of
-its repository. They belong to their authors.
+its repository. They belong to their authors. The files of `learn-lua/` are
+the code blocks of the pages of the guide, each block in a file of its own.
 
 | Folder | Source | License | Copyright |
 | --- | --- | --- | --- |
+| `learn-lua/` | [secondlife/create](https://github.com/secondlife/create) | CC0 1.0 | Linden Research, Inc., which dedicates the code examples of its documentation to the public domain |
+| `suzanna-linn/` | [Suzanna-Linn/slua](https://github.com/Suzanna-Linn/slua) | MIT | Suzanna Linn (the code examples of her guide; its text, not copied here, is CC BY 4.0) |
 | `slua-conformance/` | [secondlife/slua](https://github.com/secondlife/slua) | MIT | Linden Lab, Roblox Corporation, Lua.org and PUC-Rio |
 | `nexiitext5/` | [Martin-Pitt/NexiiText5](https://github.com/Martin-Pitt/NexiiText5) | MIT | Martin "Nexii" Pitt |
 | `slua-text-on-prim/` | [LiamHoffen/slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim) | MIT | Liam Hoffen |

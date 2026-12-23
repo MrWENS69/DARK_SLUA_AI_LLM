@@ -1,0 +1,3 @@
+tests/corpus/suzanna-linn/M4SCRIPT1A.luau:141:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+tests/corpus/suzanna-linn/M4SCRIPT1A.luau:144:15: warning: [W3007] Variable 'query' is never used; prefix with '_' to silence
+1 file(s), 0 error(s), 2 warning(s)

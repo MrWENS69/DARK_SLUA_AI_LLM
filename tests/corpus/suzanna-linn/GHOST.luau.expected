@@ -1,0 +1,6 @@
+tests/corpus/suzanna-linn/GHOST.luau:12:35: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/GHOST.luau:26:8: warning: [W3022] Member 'll.VecDist' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/GHOST.luau:27:34: warning: [W3022] Member 'll.VecNorm' is deprecated, use 'vector.normalize' instead. It's a fastcall.
+tests/corpus/suzanna-linn/GHOST.luau:34:18: warning: [W3022] Member 'll.VecMag' is deprecated, use 'vector.magnitude' instead. It's a fastcall.
+tests/corpus/suzanna-linn/GHOST.luau:42:17: warning: [W3022] Member 'll.VecNorm' is deprecated, use 'vector.normalize' instead. It's a fastcall.
+1 file(s), 0 error(s), 5 warning(s)

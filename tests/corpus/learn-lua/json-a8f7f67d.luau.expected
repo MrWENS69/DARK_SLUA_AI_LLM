@@ -1,0 +1,4 @@
+tests/corpus/learn-lua/json-a8f7f67d.luau:7:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+tests/corpus/learn-lua/json-a8f7f67d.luau:13:7: warning: [W3007] Variable 'data' is never used; prefix with '_' to silence
+tests/corpus/learn-lua/json-a8f7f67d.luau:13:29: error: [E1101] 'response_body' is not defined: it is nil when this line runs
+1 file(s), 1 error(s), 2 warning(s) -> FAIL

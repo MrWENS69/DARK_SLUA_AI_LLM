@@ -1,0 +1,7 @@
+tests/corpus/learn-lua/from-lsl-f6fc42f0.luau:4:29: error: [E1101] 'health' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/from-lsl-f6fc42f0.luau:7:14: error: [E1101] 'items' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/from-lsl-f6fc42f0.luau:7:21: error: [E1101] 'value' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/from-lsl-f6fc42f0.luau:8:14: error: [E1101] 'items' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/from-lsl-f6fc42f0.luau:8:21: error: [E1101] 'index' is not defined: it is nil when this line runs
+tests/corpus/learn-lua/from-lsl-f6fc42f0.luau:9:12: error: [E1101] 'items' is not defined: it is nil when this line runs
+1 file(s), 6 error(s), 0 warning(s) -> FAIL

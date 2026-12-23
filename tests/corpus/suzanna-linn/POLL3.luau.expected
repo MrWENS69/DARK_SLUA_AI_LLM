@@ -1,0 +1,6 @@
+tests/corpus/suzanna-linn/POLL3.luau:23:16: warning: [W3008] Function 'byteString2uuid' is never used; prefix with '_' to silence
+tests/corpus/suzanna-linn/POLL3.luau:31:13: warning: [W3003] Global 'option' is only used in the enclosing function 'onReset'; consider changing it to local
+tests/corpus/suzanna-linn/POLL3.luau:39:12: warning: [W3004] Variable 'option' shadows a global variable used at line 31
+tests/corpus/suzanna-linn/POLL3.luau:57:16: warning: [W3004] Variable 'option' shadows a global variable used at line 31
+tests/corpus/suzanna-linn/POLL3.luau:82:18: warning: [W3004] Variable 'option' shadows a global variable used at line 31
+1 file(s), 0 error(s), 5 warning(s)

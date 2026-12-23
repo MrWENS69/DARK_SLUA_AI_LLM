@@ -1,0 +1,2 @@
+tests/corpus/suzanna-linn/CONTACT1.luau:24:18: warning: [W3022] Member 'll.StringLength' is deprecated. Use 'utf8.len' or '#' or 'string.len' instead.
+1 file(s), 0 error(s), 1 warning(s)
