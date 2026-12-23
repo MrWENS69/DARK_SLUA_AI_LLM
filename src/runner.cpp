@@ -609,6 +609,9 @@ int runScript(const std::string& path, const RunnerOptions& options)
     for (const CaseResult& entry : result.cases)
         if (!entry.passed && failure.empty())
             failure = entry.message;
+    // the test of one line is not the user's: its position says nothing
+    if (failure.compare(0, 7, "run:1: ") == 0)
+        failure.erase(0, 7);
     bool failed = !failure.empty();
     std::string text;
     for (const std::string& line : result.output)

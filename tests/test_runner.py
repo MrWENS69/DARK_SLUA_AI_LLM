@@ -52,7 +52,9 @@ class RunnerTest(BinaryTestCase):
         started = time.time()
         code, out, err = run("--test", "tests/runner")
         self.assertEqual((code, err), (0, ""), out)
-        self.assertRegex(out.splitlines()[-1], r"^1\d test\(s\), 0 failure\(s\)$")
+        tests, failures, failed = SUMMARY.match(out.splitlines()[-1]).groups()
+        self.assertGreaterEqual(int(tests), 20)
+        self.assertEqual((failures, failed), ("0", None))
         for name in ("a loop that never ends is told, not waited for", "a script that takes too much memory is stopped by the machine",
                      "LLTimers fire in order, on the virtual clock", "a script that resets itself starts again"):
             self.assertIn("%s: passed\n" % name, out)
@@ -150,6 +152,11 @@ class SmokeRunTest(BinaryTestCase):
         report = json.loads(run("--run", "--json", FIXTURES + "/crash.luau")[1])
         self.assertEqual((report["ok"], report["output"][0]), (False, "about to fail"))
         self.assertIn("attempt to index nil with 'name'", report["error"])
+
+    def test_a_script_that_does_not_compile(self):
+        code, out, _ = run("--run", "tests/runner/scripts/syntax.luau")
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"^tests/runner/scripts/syntax\.luau: FAILED: syntax\.luau:2: ")
 
     def test_the_checker_and_the_machine_agree(self):
         """What E1104 says cannot work does fail when it runs, with the error the rule quotes."""

@@ -36,6 +36,14 @@ test.case("a timer fires at the time it was set for, and a year takes no time", 
     test.equal(script.printed[2], "8760 hours")
 end)
 
+test.case("a timer set for no time fires once a frame, 45 times a second", function()
+    local script = test.load("scripts/every_frame.luau")
+    test.advance(10)
+    script:touch()
+    local count = tonumber(script.printed[1])
+    test.ok(count >= 440 and count <= 460, `{count} times in 10 seconds`)
+end)
+
 test.case("a handler for the timer event is not called while no timer is set", function()
     local script = test.load("scripts/idle_timer.luau")
     test.advance(60)
