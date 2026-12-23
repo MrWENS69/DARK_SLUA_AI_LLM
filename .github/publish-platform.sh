@@ -25,19 +25,22 @@ fi
 own=$(sha256sum "$dist/$name" | cut -d' ' -f1)
 not_here="> **Not here yet:**"
 
+# an error is an answer on the standard output too: only the status tells
 release() { gh api "repos/$GH_REPO/releases/tags/$tag" --jq "$1"; }
+is_out() { [ "$(release .tag_name 2>/dev/null)" = "$tag" ]; }
 
 # --- the release itself, by whoever comes first ------------------------------------------------
-if [ -z "$(release .tag_name 2>/dev/null)" ]; then
+if ! is_out; then
   if [ "$KIND" = sync ]; then
     sh "$here/release-notes.sh" --sync "${tag#v}" "$PREVIOUS" > "$work/notes"
   else
     sh "$here/release-notes.sh" "${tag#v}" > "$work/notes"
   fi
-  latest=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name' | sh "$here/is-latest.sh" "$tag")
+  gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name' > "$work/published"
+  latest=$(sh "$here/is-latest.sh" "$tag" < "$work/published")
   if gh release create "$tag" --verify-tag --title "$tag" --notes-file "$work/notes" --generate-notes --latest="$latest"; then
     echo "created $tag with $name"
-  elif [ -z "$(release .tag_name 2>/dev/null)" ]; then
+  elif ! is_out; then
     echo "::error::the release $tag could not be created" >&2
     exit 1
   fi                                    # otherwise another platform created it at the same moment
