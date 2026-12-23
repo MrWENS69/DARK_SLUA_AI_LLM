@@ -245,11 +245,14 @@ changed: check that the definitions and the engine followed.
   when the latest has no binary for its platform yet. A version that was tagged
   and never came out is published with `release.yml`, started by hand with the
   tag.
-- The patch versions in between (`vX.Y.1`, `vX.Y.2`...) are the automatic
-  releases of the syncs: they have no ChangeLog entry and do not change
-  `_version.py`; the binaries report their tag. A release pull request
-  therefore sets a version above every existing tag, usually the next minor
-  one.
+- Versions follow one another by their last number: `0.4.0`, `0.4.1`,
+  `0.4.2`... The middle number moves when the maintainer says so, for a
+  version that brings a lot. A release pull request takes the number after the
+  latest tag, and so do the automatic releases of the syncs, which have no ChangeLog entry and
+  do not change `_version.py`; the binaries report their tag. Look at the
+  latest tag again just before merging a release pull request: a sync may have
+  taken its number, and `next-release.sh` then fails instead of releasing
+  nothing.
 
 ## Public repository rules
 

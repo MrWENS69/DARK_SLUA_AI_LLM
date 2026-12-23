@@ -38,6 +38,14 @@ if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
   exit 0
 fi
 
+# The number of a release pull request was taken by an automatic release while it was open: its
+# entry of the ChangeLog is not in that tag, and nothing would ever release it.
+if [ -f ChangeLog ] && grep -q "^${version}: " ChangeLog &&
+   git merge-base --is-ancestor "v$version" HEAD && ! git show "v$version:ChangeLog" 2>/dev/null | grep -q "^${version}: "; then
+  echo "::error::v$version was already taken by an automatic release: give this one the number after $latest, in sluaint/_version.py and in the ChangeLog" >&2
+  exit 1
+fi
+
 if ! echo "$latest" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
   no "the latest tag ($latest) is not of the form vX.Y.Z: nothing released automatically"
 fi

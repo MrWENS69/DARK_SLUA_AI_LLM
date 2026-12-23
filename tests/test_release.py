@@ -199,6 +199,30 @@ class NextReleaseTest(unittest.TestCase):
         self.commit("release 1.3.0")
         self.assertEqual(self.decide()[0], {"release": "true", "name": "v1.3.0", "kind": "version", "previous": "v1.2.1"})
 
+    def test_a_number_taken_by_an_automatic_release_is_said(self):
+        def decide():
+            done = subprocess.run([SH, ".github/next-release.sh"], cwd=str(self.repo), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+        self.write("sluaint/_version.py", '__version__ = "1.2.0"\n')
+        self.write("ChangeLog", "1.2.0: 2026-01-10\n\t- first\n")
+        self.commit("release 1.2.0")
+        self.git("tag", "-a", "v1.2.0", "-m", "1.2.0")
+        self.write("definitions/slua_doc.json", '{\n"format": 1,\n"commit": "cccc",\n"date": "2026-03-02",\n"functions": {"ll.New":{}}\n}\n')
+        self.commit("definitions: sync")
+        self.git("tag", "-a", "v1.2.1", "-m", "1.2.1")
+        self.assertEqual(decide()[0], 0)
+        # a release pull request opened before that sync took the same number
+        self.write("sluaint/_version.py", '__version__ = "1.2.1"\n')
+        self.write("ChangeLog", "1.2.1: 2026-03-03\n\t- a feature\n\n1.2.0: 2026-01-10\n\t- first\n")
+        self.commit("release 1.2.1")
+        code, out, err = decide()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("v1.2.1 was already taken by an automatic release: give this one the number after v1.2.1", err)
+        self.write("sluaint/_version.py", '__version__ = "1.2.2"\n')
+        self.write("ChangeLog", "1.2.2: 2026-03-03\n\t- a feature\n\n1.2.0: 2026-01-10\n\t- first\n")
+        self.commit("release 1.2.2")
+        self.assertIn("name=v1.2.2\nkind=version\n", decide()[1])
+
     def test_the_workflow_runs_for_what_the_script_looks_at(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         for path in ("sluaint/_version.py", "ChangeLog", "definitions/**", "engine/VERSION.txt"):
