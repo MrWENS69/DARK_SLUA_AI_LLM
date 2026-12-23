@@ -204,6 +204,22 @@ Every other function is recorded and answers a default of its type, `0`, `""`,
 appearance (color, texture, prim parameters), no land, no money.
 `test.strict()` turns these defaults into errors.
 
+## Scripts split in several files
+
+SLua has no `require` in-world: the VS Code extension of Linden Lab writes the
+modules into the script before upload. `--test` and `--run` do the same, with
+what that extension writes, so a script that uses `require` runs as it is.
+
+- The path is relative to the file that requires: `require("helper.luau")`,
+  with or without `./` and the extension; a folder stands for its `init.luau`;
+  `@name/...` is an alias of a `.luaurc`, in the folder of the file or above.
+- A module is loaded once and shared by the files that require it.
+- A module has globals of its own: what it assigns without `local` is not seen
+  by the script, nor the other way round.
+- Five levels at most, and no circle. An error names the module and its line.
+
+The checker follows the same paths, with the types of the modules.
+
 ## When a script goes wrong
 
 The machine stops it, and the test fails with its message:

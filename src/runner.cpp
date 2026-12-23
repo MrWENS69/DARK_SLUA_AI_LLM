@@ -2,6 +2,7 @@
 
 #include "bridge.h"
 #include "hashes.h"
+#include "modules.h"
 #include "reference.h"
 #include "util.h"
 
@@ -155,6 +156,10 @@ std::string resolve(const std::string& directory, const std::string& name)
     return absolute ? name : directory + "/" + name;
 }
 
+// Where the lines of the scripts written with their modules come from, by the name a test loads
+// them by. An empty list: the script requires nothing, its lines are its own.
+std::map<std::string, std::vector<Place>> assembledPlaces;
+
 struct Assets
 {
     std::string directory;
@@ -172,9 +177,13 @@ bool provideAsset(void* context, const char* name, std::string& asset, std::stri
         return false;
     }
     stripByteOrderMark(*source);
+    std::optional<Assembled> assembled = assemble(path, *source, error);
+    if (!assembled)
+        return false;
     try
     {
-        asset = Luau::compileAssetOrThrow(*source, 0, compileOptions());
+        asset = Luau::compileAssetOrThrow(assembled->source, 0, compileOptions());
+        assembledPlaces[name] = std::move(assembled->places);
         return true;
     }
     catch (Luau::ParseErrors& errors)
@@ -212,6 +221,25 @@ int hostRestart(lua_State* L)
     virtualClock = kStart;
     lua_setrandomseed(L, kRandomSeed);
     return 0;
+}
+
+// host.place(name, line): the file and the line a line of an assembled script comes from, the file
+// alone, "require", for one the assembly wrote, or nothing when the script requires no module
+int hostPlace(lua_State* L)
+{
+    auto script = assembledPlaces.find(luaL_checkstring(L, 1));
+    int line = int(luaL_checknumber(L, 2));
+    if (script == assembledPlaces.end() || line < 1 || size_t(line) > script->second.size())
+        return 0;
+    const Place& place = script->second[line - 1];
+    if (place.line == 0)
+    {
+        lua_pushliteral(L, "require");
+        return 1;
+    }
+    lua_pushstring(L, fileName(place.file).c_str());
+    lua_pushnumber(L, place.line);
+    return 2;
 }
 
 // host.at(time): the clock moves to that time, never back
@@ -444,6 +472,7 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     result.path = path;
     virtualClock = kStart;
     resetBridge();
+    assembledPlaces.clear();
 
     Assets assets{directoryOf(path)};
     HarnessOptions options;
@@ -499,6 +528,8 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     lua_setfield(L, -2, "clock");
     lua_pushcfunction(L, hostAdvance, "advance");
     lua_setfield(L, -2, "advance");
+    lua_pushcfunction(L, hostPlace, "place");
+    lua_setfield(L, -2, "place");
     lua_pushcfunction(L, hostRestart, "restart");
     lua_setfield(L, -2, "restart");
     lua_pushcfunction(L, hostAt, "at");

@@ -106,7 +106,14 @@ local function collect(events)
                 end
             else
                 -- the machine calls every script lua_script: the error names the script itself
-                local text = string.gsub(event.text, "lua_script:", script.name .. ":")
+                -- and, in a script written with its modules, the file each line comes from
+                local text = string.gsub(event.text, "lua_script:(%d+)", function(line)
+                    local file, own = host.place(script.path, tonumber(line))
+                    if not file then
+                        return `{script.name}:{line}`
+                    end
+                    return if own then `{if file == script.file then script.name else file}:{own}` else file
+                end)
                 script.fault = { kind = event.kind, text = text }
             end
         end
@@ -231,7 +238,7 @@ function test.load(path, options)
         fail(tostring(handle))
     end
     local script = setmetatable({
-        handle = handle, name = name, path = path, index = #world.scripts + 1,
+        handle = handle, name = name, path = path, file = string.match(path, "([^/\\]+)$") or path, index = #world.scripts + 1,
         object = options.object or world.objects[1], link = options.link or 1,
         printed = {}, said = {}, resets = 0, stubs = {}, memoryLimit = options.memory_limit or MEMORY,
         expectsFault = options.expect_fault == true,

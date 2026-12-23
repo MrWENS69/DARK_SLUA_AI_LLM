@@ -138,6 +138,19 @@
       ]
     },
     {
+      "id": "required-module-runs-apart",
+      "used-by": ["src/modules.cpp: assemble", "skills/slua-dev/references/slua-for-ai.md"],
+      "statement": "A required module runs in a thread of its own, with globals of its own: LLEvents, LLTimers and require are the ones of the script that requires it. The function of a module cannot capture anything of the script.",
+      "file": "VM/src/lcorolib.cpp",
+      "contains": [
+        "// don't automatically inherit the globals of the caller.",
+        "luaL_error(L, \"function with upvalues not allowed\");",
+        "{\"LLEvents\", LUA_TUSERDATA, UTAG_LLEVENTS},",
+        "{\"LLTimers\", LUA_TUSERDATA, UTAG_LLTIMERS},",
+        "{\"require\", LUA_TFUNCTION, -1},"
+      ]
+    },
+    {
       "id": "harness-manager-api",
       "used-by": ["src/runner.cpp", "runner/sluatest.luau"],
       "statement": "The harness of the SLua sources gives a manager script an object with spawn, define, step, run_for, run_until_idle and time, and each script a handle with post, sleep, fault, used_memory, reset, remove and stats.",

@@ -84,6 +84,39 @@ std::string siblingPath(const std::string& file, const std::string& relative)
     return (base / fs::u8path(relative)).lexically_normal().generic_u8string();
 }
 
+std::string fileName(const std::string& path)
+{
+    return fs::u8path(path).filename().generic_u8string();
+}
+
+std::string namedLike(const std::string& path, const std::string& like)
+{
+    std::error_code error;
+    fs::path here = fs::current_path(error);
+    if (error || fs::u8path(like).is_absolute())
+        return path;
+    fs::path relative = fs::u8path(path).lexically_relative(here);
+    return relative.empty() ? path : relative.generic_u8string();
+}
+
+std::vector<std::string> foldersAbove(const std::string& file, int most)
+{
+    std::vector<std::string> folders;
+    std::error_code error;
+    fs::path folder = fs::absolute(fs::u8path(file), error).lexically_normal().parent_path();
+    while (!error && int(folders.size()) < most)
+    {
+        std::string name = folder.generic_u8string();
+        while (!name.empty() && name.back() == '/')
+            name.pop_back(); // the root: "" + "/.luaurc"
+        folders.push_back(name);
+        if (folder == folder.parent_path())
+            break;
+        folder = folder.parent_path();
+    }
+    return folders;
+}
+
 size_t utf8Sequence(std::string_view text)
 {
     if (text.empty())

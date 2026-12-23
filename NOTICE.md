@@ -57,6 +57,14 @@ That source tree also contains, and the binary therefore links:
   Copyright (c) 2013-2015 by Florian Nuecke, MIT License, the same permission
   notice as above. The executor `sluaint --test` runs scripts in uses it.
 
+## Second Life VS Code extension: MIT License
+
+`src/modules.cpp` writes a script with the modules it requires in the form the
+script preprocessor of
+[secondlife/sl-vscode-plugin](https://github.com/secondlife/sl-vscode-plugin)
+writes it: the few lines of Luau around the modules are the ones of that
+extension, Linden Lab, MIT License, the same permission notice as above.
+
 ## Second Life definitions: MIT License
 
 Files: `definitions/secondlife.d.luau`, `definitions/secondlife_newsolver.d.luau`
