@@ -1,0 +1,33 @@
+0.1.0: 2026-12-23
+	- first release of sluaint, a linter for Second Life SLua scripts built on the
+	  sources of Linden Lab's SLua compiler and virtual machine (secondlife/slua),
+	  with Linden Lab's definitions of the Second Life library embedded: one binary,
+	  nothing to configure, no network at run time
+	- errors, for a script that cannot work as written: syntax (E1001), compilation
+	  (E1002), a name that nothing defines (E1101), a member a Second Life library
+	  does not have (E1102), an LSL function SLua removed (E1103), 0 passed to an ll
+	  function that counts from 1 (E1104), top-level code reading a global before
+	  its assignment (E1105), a name that is no event (E1106), an event handler
+	  defined with a colon (E1107). The messages name the SLua spelling of the LSL
+	  habits: llSay, TRUE, a misspelt constant
+	- warnings: the Luau type checker against the official definitions (W2xxx), the
+	  Luau lints (W30NN) and seven rules about Second Life, each one sourced in the
+	  SLua VM or in the definitions: the line-number memory trap, measured on the
+	  compiled bytecode (W4001), an unknown key in a dictionary parameter (W4002), a
+	  request whose event has no handler (W4003), a test that is always true in Lua
+	  (W4004), an array read at index 0 (W4005), a function named like an event
+	  that nothing registers (W4006), a touch handler using its parameter as a
+	  count (W4007)
+	- sluaint --doc NAME: the offline reference of 1366 functions, 41 events, 1119
+	  constants and 57 types, found by their SLua or LSL spelling, with signature,
+	  parameters, options, index parameters, delay, deprecation and replacement
+	- one GCC-style line per finding, --json, --strict, --quiet, --mode, --solver,
+	  --no-lint, --no-rules, --disable, standard input, exit status 0 / 1 / 2
+	- binaries for Linux x64 and arm64 (static), macOS Apple Silicon and Intel, and
+	  Windows x64; a Python launcher for uvx and pipx that downloads the binary of
+	  the platform and checks its SHA-256
+	- the slua-dev skill for AI coding assistants: the loop, the verified facts
+	  that differ from LSL and from plain Lua, the code table, six templates that
+	  pass sluaint --strict
+	- a corpus of real-world scripts under MIT and CC0, a daily sync of the
+	  definitions, CI on Linux, macOS and Windows
