@@ -112,11 +112,11 @@ def latest_release():
         return None
 
 
-def newest_release_for(suffix):
-    """The newest release that has a binary for this platform, or None.
+def newest_release_for(suffix, but):
+    """The newest release that has a binary for this platform, without the one tagged `but`, or None.
 
-    A release is out as soon as its Linux and Windows binaries are; the macOS ones join it when
-    GitHub has a machine to build them, sometimes hours later. Until then the one before serves.
+    The binary of each platform joins a release when it is built and tested: macOS ones sometimes
+    hours after the others, for lack of a machine at GitHub. Until then the release before serves.
     """
     try:
         releases = json.loads(fetch("https://api.github.com/repos/%s/releases?per_page=20" % REPO))
@@ -126,15 +126,16 @@ def newest_release_for(suffix):
     def version(release):
         return tuple(int(part) for part in re.findall(r"\d+", release.get("tag_name", "")))
     usable = [release for release in releases
-              if not release.get("draft") and not release.get("prerelease")
+              if not release.get("draft") and not release.get("prerelease") and release.get("tag_name", "") != but
               and any(asset["name"].endswith("_%s.zip" % suffix) for asset in release.get("assets", []))]
     return max(usable, key=version) if usable else None
 
 
-def download_binary(release=None):
+def download_binary(release=None, last=False):
     """Download the binary of a release (the latest by default) for this platform into the cache.
 
-    When that release has none for this platform yet, the newest one that has it is taken."""
+    When that release has none for this platform yet, or not its checksum, the newest other one
+    that has it is taken; `last` says that this is that one."""
     suffix = platform_asset()
     if not suffix:
         log("no prebuilt binary for %s %s: build it from the sources and set SLUAINT_BINARY" % (platform.system(), platform.machine()))
@@ -144,19 +145,18 @@ def download_binary(release=None):
         return None
     tag = release.get("tag_name", "")
     assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
+    def not_yet(what):
+        log("release %s has no %s for %s yet" % (tag, what, suffix))
+        older = None if last else newest_release_for(suffix, tag)
+        return download_binary(older, last=True) if older else None
     wanted = [name for name in assets if name.endswith("_%s.zip" % suffix)]
     if not wanted:
-        log("release %s has no binary for %s yet" % (tag, suffix))
-        older = newest_release_for(suffix)
-        if not older or older.get("tag_name", "") == tag:
-            return None
-        return download_binary(older)
+        return not_yet("binary")
     name = wanted[0]
     if cached_binary() and os.path.basename(os.path.dirname(cached_binary())) == tag:
         return cached_binary()   # already there
     if "SHA256SUMS.txt" not in assets:
-        log("release %s has no SHA256SUMS.txt, refusing to install an unverified binary" % tag)
-        return None
+        return not_yet("checksum")   # never an unverified binary
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", tag) or ".." in tag:
         log("release tag %r is not a safe directory name" % tag)
         return None
@@ -172,7 +172,9 @@ def download_binary(release=None):
         parts = entry.split()
         if len(parts) == 2:
             expected[parts[1].lstrip("*")] = parts[0].lower()
-    if expected.get(name) != hashlib.sha256(blob).hexdigest():
+    if name not in expected:
+        return not_yet("checksum")
+    if expected[name] != hashlib.sha256(blob).hexdigest():
         log("checksum mismatch for %s, refusing to use it" % name)
         return None
     target_dir = os.path.join(cache_dir(), tag)

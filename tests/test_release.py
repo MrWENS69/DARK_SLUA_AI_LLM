@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import pathlib
+import random
 import re
 import shutil
 import subprocess
@@ -40,7 +41,7 @@ class ChangeLogTest(unittest.TestCase):
         packaging = (ROOT / ".github" / "packaging.sh").read_text(encoding="utf-8")
         launcher = (ROOT / "sluaint" / "launcher.py").read_text(encoding="utf-8")
         for platform in PLATFORMS:
-            self.assertEqual(workflow.count('{"suffix": "%s", ' % platform), 1)
+            self.assertEqual(workflow.count("suffix: %s\n" % platform), 1)
             self.assertIn('"%s"' % platform, launcher)
             self.assertIn("sum %s)" % platform, packaging)
 
@@ -76,19 +77,19 @@ class ScriptsTest(unittest.TestCase):
             self.assertEqual(manifest["architecture"]["64bit"]["hash"], "5" * 64)
             self.assertEqual(manifest["bin"], "sluaint.exe")
             self.assertIn("v$version/sluaint_v$version_win64.zip", manifest["autoupdate"]["architecture"]["64bit"]["url"])
-            # a release is out before its macOS binaries: the manifest is there, the formula is not yet
-            for ready in ([], ["macos-x64"]):
+            # the platforms join a release one by one: each file is written when the archives it names are there
+            for ready, written in ((PLATFORMS[:1], []), (["win64"], ["sluaint-llm.json"]), (["linux64", "linux-arm64", "macos-x64"], []),
+                                   ([platform for platform in PLATFORMS if platform != "win64"], ["sluaint-llm.rb"])):
                 for name in ("sluaint-llm.rb", "sluaint-llm.json"):
                     if (pathlib.Path(tmp) / name).exists():
                         (pathlib.Path(tmp) / name).unlink()
-                sums.write_text("".join(line + "\n" for line in lines if "_macos-" not in line or any(part in line for part in ready)), encoding="utf-8")
+                sums.write_text("".join(line + "\n" for line in lines if any("_%s.zip" % platform in line for platform in ready)), encoding="utf-8")
                 partial = subprocess.run(arguments, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 self.assertEqual(partial.returncode, 0, partial.stderr.decode())
-                self.assertTrue((pathlib.Path(tmp) / "sluaint-llm.json").exists())
-                self.assertFalse((pathlib.Path(tmp) / "sluaint-llm.rb").exists())
-            sums.write_text(lines[0] + "\n", encoding="utf-8")
-            incomplete = subprocess.run(arguments, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            self.assertEqual(incomplete.returncode, 3)
+                self.assertEqual(sorted(path.name for path in pathlib.Path(tmp).glob("sluaint-llm.*")), written)
+            sums.write_text("not-a-sum  sluaint_v1.2.3_win64.zip\n", encoding="utf-8")
+            wrong = subprocess.run(arguments, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(wrong.returncode, 3)
 
 
 @unittest.skipUnless(SH and shutil.which("git"), "no sh or no git on this machine")
@@ -228,93 +229,160 @@ class NextReleaseTest(unittest.TestCase):
         for path in ("sluaint/_version.py", "ChangeLog", "definitions/**", "engine/VERSION.txt"):
             self.assertIn("      - %s\n" % path, workflow)
         self.assertIn("sh .github/next-release.sh", workflow)
-        self.assertIn('release-notes.sh --sync "${TAG#v}" "$PREVIOUS"', workflow)
+        self.assertIn('release-notes.sh" --sync "${tag#v}" "$PREVIOUS"', (ROOT / ".github" / "publish-platform.sh").read_text(encoding="utf-8"))
 
 
-@unittest.skipUnless(shutil.which("sh") and os.name != "nt", "needs sh, and a PATH that takes a script named gh")
-class AttachMacosTest(unittest.TestCase):
-    """.github/attach-macos.sh: each macOS binary joins the release when it is ready, the formula when both are."""
+@unittest.skipUnless(shutil.which("sh") and shutil.which("git") and os.name != "nt", "needs sh, and a PATH that takes a script named gh")
+class PublishPlatformTest(unittest.TestCase):
+    """.github/publish-platform.sh: the platforms join a release in any order, at the same time too."""
 
-    # keeps the files of the release in $STORE, as GitHub does
+    # Keeps a release in $STORE as GitHub does: --clobber deletes, then adds; a name that is taken
+    # is refused; one call in $FAILS fails.
     GH = r"""#!/bin/sh
 echo "$*" >> "$STORE/log"
+if [ -n "$FAILS" ] && [ $(( $(od -An -N2 -tu2 /dev/urandom) % FAILS )) = 0 ]; then echo "HTTP 502" >&2; exit 1; fi
+if [ "$1" = api ]; then
+  case "$2 $4" in
+    */releases?per_page*) cat "$STORE/published" ;;
+    */releases/tags/v1.2.3*)
+      if [ ! -d "$STORE/release" ]; then echo "HTTP 404" >&2; exit 1; fi
+      case "$4" in
+        .tag_name) echo v1.2.3 ;;
+        .body) cat "$STORE/release/notes" ;;
+        *digest*) cd "$STORE/release/files" && for f in *; do [ -f "$f" ] && sha256sum "$f" 2>/dev/null; done; true ;;
+      esac ;;
+  esac
+  exit
+fi
+new="$STORE/new.$$"
 case "$1 $2" in
-  "release download") while [ "$1" != --dir ]; do shift; done; cp "$STORE/files/SHA256SUMS.txt" "$2/" ;;
-  "release upload") shift 3; for file in "$@"; do case "$file" in --*) ;; *) cp "$file" "$STORE/files/" ;; esac; done ;;
-  "release view") cat "$STORE/notes" ;;
-  "release edit") cp "$5" "$STORE/notes" ;;
+  "release create")
+    mkdir -p "$new/files" && cp "$8" "$new/notes" && echo "${10}" > "$new/latest" || exit 1
+    mv -T "$new" "$STORE/release" 2>/dev/null || { echo "HTTP 422 already_exists" >&2; exit 1; } ;;
+  "release upload")
+    name=$(basename "$4"); cp "$4" "$new"
+    rm -f "$STORE/release/files/$name"
+    ln "$new" "$STORE/release/files/$name" 2>/dev/null || { echo "HTTP 422 already_exists" >&2; exit 1; } ;;
+  "release edit") cp "$5" "$new"; mv "$new" "$STORE/release/notes" ;;
 esac
 """
-    WAITING = "The macOS binaries are on their way."
-    OTHERS = "".join("%s  sluaint_v1.2.3_%s.zip\n" % (character * 64, platform)
-                     for character, platform in (("a", "linux64"), ("b", "linux-arm64"), ("c", "win64")))
+    ALL = sorted(["SHA256SUMS.txt", "sluaint-llm.json", "sluaint-llm.rb"] + ["sluaint_v1.2.3_%s.zip" % platform for platform in PLATFORMS])
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.store = pathlib.Path(tmp.name)
-        (self.store / "files").mkdir()
-        (self.store / "dist").mkdir()
-        (self.store / "files" / "SHA256SUMS.txt").write_text(self.OTHERS, encoding="utf-8")
-        (self.store / "notes").write_text("## Notes\n\n%s\n\nmore\n" % self.WAITING, encoding="utf-8")
+        # the scripts beside a ChangeLog of their own
+        for name in ("publish-platform.sh", "packaging.sh", "is-latest.sh", "release-notes.sh"):
+            (self.store / ".github").mkdir(exist_ok=True)
+            (self.store / ".github" / name).write_bytes((ROOT / ".github" / name).read_bytes())
+        (self.store / "ChangeLog").write_text("1.2.3: 2026-01-10\n\t- a feature\n", encoding="utf-8")
+        (self.store / "published").write_text("v1.2.2\n", encoding="utf-8")
         gh = self.store / "gh"
         gh.write_bytes(self.GH.encode("utf-8"))
         gh.chmod(0o755)
-        self.env = dict(os.environ, PATH=tmp.name + os.pathsep + os.environ["PATH"], STORE=tmp.name, WAITING=self.WAITING, GH_TOKEN="t", GH_REPO="o/n")
+        self.env = dict(os.environ, PATH=tmp.name + os.pathsep + os.environ["PATH"], STORE=tmp.name, GH_TOKEN="t", GH_REPO="o/n",
+                        KIND="version", PREVIOUS="v1.2.2", SETTLE="0")
 
-    def attach(self, *ready):
-        for path in (self.store / "dist").iterdir():
-            path.unlink()
-        for suffix in ready:
-            (self.store / "dist" / ("sluaint_v1.2.3_%s.zip" % suffix)).write_bytes(suffix.encode())
-        done = subprocess.run(["sh", str(ROOT / ".github" / "attach-macos.sh"), "v1.2.3", str(self.store / "dist")],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.env)
-        self.assertEqual(done.returncode, 0, done.stdout.decode())
-        return sorted(path.name for path in (self.store / "files").iterdir())
+    def start(self, platform, **env):
+        dist = self.store / ("dist-" + platform)
+        dist.mkdir(exist_ok=True)
+        (dist / ("sluaint_v1.2.3_%s.zip" % platform)).write_bytes(platform.encode())
+        return subprocess.Popen(["sh", ".github/publish-platform.sh", "v1.2.3", str(dist)], cwd=str(self.store),
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(self.env, **env))
 
-    def sums(self):
-        lines = (self.store / "files" / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
-        self.assertEqual(len(lines), len(set(line.split()[1] for line in lines)), "one line for each archive")
-        return dict(reversed(line.split()) for line in lines)
+    def publish(self, *platforms, **env):
+        """Publishes them at the same time, and gives the files of the release."""
+        for process in [self.start(platform, **env) for platform in platforms]:
+            out = process.communicate()[0].decode()
+            self.assertEqual(process.returncode, 0, out)
+        return sorted(path.name for path in (self.store / "release" / "files").iterdir())
 
-    def test_nothing_is_ready(self):
-        self.assertEqual(self.attach(), ["SHA256SUMS.txt"])
+    def notes(self):
+        return (self.store / "release" / "notes").read_text(encoding="utf-8")
+
+    def check_whole(self):
+        files = self.store / "release" / "files"
+        self.assertEqual(sorted(path.name for path in files.iterdir()), self.ALL)
+        sums = dict(reversed(line.split()) for line in (files / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines())
+        self.assertEqual(sums, {"sluaint_v1.2.3_%s.zip" % platform: hashlib.sha256(platform.encode()).hexdigest() for platform in PLATFORMS})
+        formula = (files / "sluaint-llm.rb").read_text(encoding="utf-8")
+        for platform in PLATFORMS:
+            self.assertEqual(hashlib.sha256(platform.encode()).hexdigest() in formula, platform != "win64")
+        self.assertIn(hashlib.sha256(b"win64").hexdigest(), (files / "sluaint-llm.json").read_text(encoding="utf-8"))
+        self.assertTrue(self.notes().startswith("## sluaint 1.2.3\n\n- a feature\n\n### Downloads\n"), self.notes())
+        self.assertNotIn("Not here yet", self.notes())
+
+    def test_one_after_the_other(self):
+        self.assertEqual(self.publish("win64"), ["SHA256SUMS.txt", "sluaint-llm.json", "sluaint_v1.2.3_win64.zip"])
+        self.assertIn("\n\n> **Not here yet:** Linux x64, Linux arm64, macOS Apple Silicon, macOS Intel. Each file joins", self.notes())
+        self.assertEqual((self.store / "release" / "latest").read_text(encoding="utf-8"), "--latest=true\n")
+        self.publish("linux64")
+        self.publish("macos-x64")
+        files = self.publish("linux-arm64")
+        self.assertNotIn("sluaint-llm.rb", files, "the formula names the four archives of Linux and macOS")
+        self.assertIn("\n\n> **Not here yet:** macOS Apple Silicon. Each file joins", self.notes())
+        self.assertEqual(self.notes().count("Not here yet"), 1)
+        self.publish("macos-arm64")
+        self.check_whole()
+        before = (self.store / "log").read_text(encoding="utf-8").count("release edit")
+        self.publish("macos-arm64")               # a job that is started again
+        self.check_whole()
+        self.assertEqual((self.store / "log").read_text(encoding="utf-8").count("release edit"), before)
+
+    def test_all_at_the_same_time(self):
+        for _ in range(4):
+            if (self.store / "release").exists():
+                shutil.rmtree(str(self.store / "release"))
+            self.publish(*random.sample(PLATFORMS, len(PLATFORMS)))
+            self.check_whole()
+
+    def test_an_answer_that_fails_never_empties_the_notes(self):
+        self.publish("linux64")
+        for platform in PLATFORMS[1:]:
+            # the upload of the archive itself may fail: the job is then started again
+            for _ in range(30):
+                process = self.start(platform, FAILS="9")
+                process.communicate()
+                self.assertIn("- a feature\n", self.notes())
+                if process.returncode == 0:
+                    break
+            self.assertEqual(process.returncode, 0)
+        self.publish("linux64")
+        self.check_whole()
+
+    def test_a_release_that_comes_out_late_is_not_the_latest(self):
+        (self.store / "published").write_text("v1.3.0\nv1.2.2\n", encoding="utf-8")
+        self.publish("linux64")
+        self.assertEqual((self.store / "release" / "latest").read_text(encoding="utf-8"), "--latest=false\n")
+
+    def test_no_archive(self):
+        (self.store / "empty").mkdir()
+        done = subprocess.run(["sh", ".github/publish-platform.sh", "v1.2.3", "empty"], cwd=str(self.store), env=self.env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(done.returncode, 2)
         self.assertFalse((self.store / "log").exists(), "the release is not touched")
 
-    def test_one_then_the_other(self):
-        self.assertEqual(self.attach("macos-x64"), ["SHA256SUMS.txt", "sluaint_v1.2.3_macos-x64.zip"])
-        self.assertEqual(len(self.sums()), 4)
-        self.assertIn(self.WAITING, (self.store / "notes").read_text(encoding="utf-8"))
-        # the next attempt has both: the first one is the same file again
-        files = self.attach("macos-arm64", "macos-x64")
-        self.assertEqual(files, ["SHA256SUMS.txt", "sluaint-llm.rb", "sluaint_v1.2.3_macos-arm64.zip", "sluaint_v1.2.3_macos-x64.zip"])
-        sums = self.sums()
-        self.assertEqual(sorted(sums), sorted("sluaint_v1.2.3_%s.zip" % platform for platform in PLATFORMS))
-        self.assertEqual(sums["sluaint_v1.2.3_macos-arm64.zip"], hashlib.sha256(b"macos-arm64").hexdigest())
-        self.assertIn(sums["sluaint_v1.2.3_macos-x64.zip"], (self.store / "files" / "sluaint-llm.rb").read_text(encoding="utf-8"))
-        self.assertEqual((self.store / "notes").read_text(encoding="utf-8"), "## Notes\n\n\nmore\n")
-
-    def test_what_a_file_refers_to_is_there_before_it(self):
-        self.attach("macos-arm64", "macos-x64")
-        uploads = [line for line in (self.store / "log").read_text(encoding="utf-8").splitlines() if line.startswith("release upload")]
-        self.assertEqual([re.search(r"(_macos-\w+\.zip|SHA256SUMS\.txt|sluaint-llm\.rb)", line).group(1) for line in uploads],
-                         ["_macos-arm64.zip", "_macos-x64.zip", "SHA256SUMS.txt", "sluaint-llm.rb"])
-
-    def test_the_release_does_not_wait_for_macos(self):
+    def test_no_platform_waits_for_another(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        publish = workflow[workflow.index("\n  publish:\n"):workflow.index("\n  publish-macos:\n")]
-        self.assertIn("needs: [tag, build]\n", publish)
-        self.assertNotIn("build-macos", publish)
-        self.assertIn('"$WAITING" >> release-notes.md', publish)
-        self.assertIn("needs: [tag, publish, build-macos]\n", workflow)
-        self.assertNotIn("\nconcurrency:", workflow, "a release that waits for macOS must not hold the next one up")
+        self.assertEqual(sorted(re.findall(r"suffix: ([a-z0-9-]+)\n", workflow)), sorted(PLATFORMS))
+        self.assertIn("      fail-fast: false\n", workflow)
+        self.assertEqual(re.findall(r"    needs: (.+)\n", workflow), ["tag"])
+        self.assertNotIn("\nconcurrency:", workflow, "a release that waits for a machine must not hold the next one up")
+        # a binary is published after its own tests, by a job that does not run what it built
+        platform = (ROOT / ".github" / "workflows" / "release-platform.yml").read_text(encoding="utf-8")
+        build, publish = platform[platform.index("\n  build:\n"):].split("\n  publish:\n")
+        self.assertIn("-m unittest discover -s tests", build)
+        self.assertNotIn("contents: write", build)
+        self.assertIn("    needs: build\n", publish)
+        self.assertIn('sh .github/publish-platform.sh "$TAG" dist', publish)
 
     def test_a_tagged_version_can_come_out_later_with_the_scripts_of_today(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("AGAIN: ${{ inputs.tag }}\n", workflow)
         self.assertNotIn("${{ inputs.tag }}\"", workflow, "what a person typed goes through the environment, never into a script")
-        publish = workflow[workflow.index("\n  publish:\n"):]
-        self.assertNotIn("ref: ${{ needs.tag.outputs.name }}", publish, "the scripts are the ones of the workflow, not of the tag")
+        platform = (ROOT / ".github" / "workflows" / "release-platform.yml").read_text(encoding="utf-8")
+        self.assertNotIn("ref:", platform[platform.index("\n  publish:\n"):], "the scripts are the ones of the workflow, not of the tag")
 
 
 @unittest.skipUnless(shutil.which("sh") and os.name != "nt", "needs sh and sort -V")
@@ -334,11 +402,6 @@ class LatestReleaseTest(unittest.TestCase):
         self.assertEqual(self.latest("v0.2.10", "v0.2.9", "not-a-version"), "true")
         self.assertEqual(self.latest("v0.2.0", "v0.2.0"), "true", "the same release published again")
 
-    def test_the_release_workflow_asks(self):
-        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        self.assertIn('sh .github/is-latest.sh "$TAG" < published.txt', workflow)
-        self.assertIn("make_latest: ${{ steps.latest.outputs.latest }}", workflow)
-
 
 @unittest.skipUnless(shutil.which("sh") and os.name != "nt", "needs sh, and a PATH that takes a script named gh")
 class RetryReleaseTest(unittest.TestCase):
@@ -348,6 +411,8 @@ class RetryReleaseTest(unittest.TestCase):
 echo "$*" >> "$GH_ANSWERS/log"
 case "$*" in
   *" -X POST "*|"api -X POST "*) ;;
+  *"/issues?"*) cat "$GH_ANSWERS/issues" ;;
+  *"/issues -f title="*) echo "$*" | sed -n 's/.* -f title=\(.*\) -f body=.*/\1/p' >> "$GH_ANSWERS/issues" ;;
   *"/release.yml/runs?"*) cat "$GH_ANSWERS/runs" ;;
   *"/jobs?"*) run=$(echo "$2" | sed 's|.*/runs/||; s|/.*||'); cat "$GH_ANSWERS/jobs-$run" ;;
   *"/annotations "*) job=$(echo "$2" | sed 's|.*/check-runs/||; s|/.*||'); cat "$GH_ANSWERS/why-$job" ;;
@@ -364,6 +429,7 @@ esac
         gh.chmod(0o755)
         self.env = dict(os.environ, PATH=tmp.name + os.pathsep + os.environ["PATH"], GH_ANSWERS=tmp.name, GH_REPO="owner/name",
                         GH_TOKEN="t", SINCE="2026-01-01")
+        self.answer(issues="")
 
     def answer(self, **files):
         for name, text in files.items():
@@ -384,11 +450,21 @@ esac
         self.assertEqual((code, out), (0, "release run 11 started again, attempt 2: Build macos-arm64, Build macos-x64\n"))
         self.assertEqual(started, ["api -X POST repos/owner/name/actions/runs/11/rerun-failed-jobs"])
 
-    def test_a_real_failure_is_left_alone(self):
-        self.answer(runs="11 1\n", jobs_11="5 Build macos-arm64\n6 Build win64\n", why_5=self.NO_MACHINE, why_6="Process completed with exit code 1.\n")
-        code, out, started = self.retry()
-        self.assertEqual((code, started), (0, []))
-        self.assertIn("::warning::release run 11 failed, and not for lack of a machine: Build win64\n", out)
+    def test_a_real_failure_is_said_once_and_left_alone(self):
+        self.answer(runs="11 1\n", jobs_11="6 Windows x64 / Build win64\n", why_6="Process completed with exit code 1.\n")
+        for _ in range(2):
+            code, out, started = self.retry()
+            self.assertEqual((code, started), (0, []))
+            self.assertIn("::warning::release run 11 failed, and not for lack of a machine: Windows x64 / Build win64\n", out)
+            self.assertEqual((self.answers / "issues").read_text(encoding="utf-8"), "Release run 11 failed: Windows x64 / Build win64\n")
+
+    def test_a_real_failure_does_not_keep_the_others_out(self):
+        jobs = {"jobs_11": "5 Build macos-arm64\n6 Build win64\n7 Build macos-x64\n", "why_5": self.NO_MACHINE, "why_7": self.NO_MACHINE,
+                "why_6": "Process completed with exit code 1.\n"}
+        self.answer(runs="11 1\n", **jobs)
+        self.assertEqual(self.retry()[2], ["api -X POST repos/owner/name/actions/jobs/7/rerun"])
+        self.answer(runs="11 2\n", **jobs)
+        self.assertEqual(self.retry()[2][1:], ["api -X POST repos/owner/name/actions/jobs/5/rerun"])
 
     def test_a_run_somebody_cancelled_is_not_asked_for(self):
         script = (ROOT / ".github" / "retry-release.sh").read_text(encoding="utf-8")
