@@ -16,10 +16,15 @@ echo "[$GH_TOKEN] $*" >> "$GH_LOG"
 case "$1 $2" in
   "pr list")
     case " $* " in
-      *" --head "*) cat "$GH_ANSWERS/head" 2>/dev/null ;;
+      *" --head "*)
+        name=$(echo "$4" | sed 's|/|_|g')
+        if [ -f "$GH_ANSWERS/pr-$name" ]; then cat "$GH_ANSWERS/pr-$name"; else cat "$GH_ANSWERS/head" 2>/dev/null; fi ;;
       *" --state closed "*) cat "$GH_ANSWERS/closed" 2>/dev/null ;;
       *) cat "$GH_ANSWERS/open" 2>/dev/null ;;
     esac ;;
+  "api repos/"*)
+    name=$(echo "$2" | sed 's|^repos/[^/]*/[^/]*/branches/||; s|/|_|g')
+    cat "$GH_ANSWERS/protected-$name" 2>/dev/null || echo false ;;
   "pr create") echo "https://example.invalid/pull/7" ;;
   "pr view") echo "https://example.invalid/pull/5" ;;
 esac
@@ -27,8 +32,13 @@ exit 0
 """
 
 
-@unittest.skipUnless(SH and shutil.which("git") and os.name != "nt", "needs sh and git, and a PATH that takes a script named gh")
-class OpenSyncPullRequestTest(unittest.TestCase):
+USABLE = bool(SH and shutil.which("git") and os.name != "nt")
+WHY = "needs sh and git, and a PATH that takes a script named gh"
+
+
+class Repository:
+    """A working copy, its remote, and a stand-in for gh on the PATH."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -66,6 +76,9 @@ class OpenSyncPullRequestTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
+
+@unittest.skipUnless(USABLE, WHY)
+class OpenSyncPullRequestTest(Repository, unittest.TestCase):
     def run_script(self, *arguments, **env):
         done = subprocess.run([SH, str(ROOT / ".github" / "open-sync-pr.sh")] + list(arguments), cwd=str(self.work),
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=dict(self.env, **env))
@@ -149,6 +162,55 @@ class OpenSyncPullRequestTest(unittest.TestCase):
             code, out, _calls = self.run_script(prefix, identifier, "title", "body.md", "data")
             self.assertEqual(code, 1, out)
         self.assertEqual(self.run_script("definitions")[0], 2)
+
+
+@unittest.skipUnless(USABLE, WHY)
+class PruneBranchesTest(Repository, unittest.TestCase):
+    """.github/prune-branches.sh: a branch goes when its pull request is over, and only then."""
+
+    def setUp(self):
+        super().setUp()
+        self.env["GITHUB_REPOSITORY"] = "owner/name"
+        self.tip = self.git(self.work, "rev-parse", "HEAD")
+        for branch in ("feat/merged", "fix/closed", "feat/open", "feat/no-pr", "feat/pushed-after", "release/kept", "dependabot/actions/a-1"):
+            self.git(self.work, "push", "--quiet", "origin", "main:" + branch)
+        other = "0" * 40
+        for branch, answer in (("feat/merged", "MERGED %s 4" % self.tip), ("fix/closed", "CLOSED %s 5" % self.tip),
+                               ("feat/open", "OPEN"), ("feat/no-pr", "NONE"), ("feat/pushed-after", "MERGED %s 6" % other),
+                               ("release/kept", "MERGED %s 7" % self.tip), ("dependabot/actions/a-1", "MERGED %s 1" % self.tip)):
+            (self.answers / ("pr-" + branch.replace("/", "_"))).write_text(answer + "\n", encoding="utf-8")
+        (self.answers / "protected-release_kept").write_text("true\n", encoding="utf-8")
+
+    def prune(self, *arguments):
+        done = subprocess.run([SH, str(ROOT / ".github" / "prune-branches.sh")] + list(arguments), cwd=str(self.work),
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.env)
+        return done.returncode, done.stdout.decode()
+
+    def branches(self):
+        return sorted(self.git(self.origin, "branch", "--format=%(refname:short)").split())
+
+    def test_only_the_branches_of_finished_pull_requests_go(self):
+        everything = self.branches()
+        code, out = self.prune("--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.branches(), everything, "a dry run removes nothing")
+        self.assertIn("would remove feat/merged: #4 is MERGED", out)
+
+        code, out = self.prune()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.branches(), ["feat/no-pr", "feat/open", "feat/pushed-after", "main", "release/kept"])
+        for line in ("removed feat/merged: #4 is MERGED", "removed fix/closed: #5 is CLOSED", "removed dependabot/actions/a-1: #1 is MERGED",
+                     "kept feat/open: its pull request is open", "kept feat/no-pr: no pull request yet",
+                     "kept feat/pushed-after: commits were pushed after #6 ended", "kept release/kept: protected"):
+            self.assertIn(line, out)
+        self.assertNotIn("main", [line.split()[1].rstrip(":") for line in out.splitlines() if line.startswith(("removed", "kept"))])
+
+    def test_the_workflow_runs_the_script_after_each_change_of_main(self):
+        workflow = (ROOT / ".github" / "workflows" / "prune-branches.yml").read_text(encoding="utf-8")
+        self.assertIn("sh .github/prune-branches.sh", workflow)
+        self.assertIn("  push:\n    branches:\n      - main\n", workflow)
+        self.assertIn("  workflow_dispatch:", workflow)
+        self.assertIn("      contents: write", workflow)
 
 
 class WorkflowsTest(unittest.TestCase):
