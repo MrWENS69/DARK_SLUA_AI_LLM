@@ -1,3 +1,37 @@
+0.2.0: 2026-12-23
+	- sluaint --test runs scripts. A test file (NAME.test.luau) loads scripts, sends
+	  them events, lets time pass and checks what they did. The scripts run in
+	  Linden Lab's own SLua machine, the executor and the harness of the pinned
+	  sources: the real compiler, LLEvents, LLTimers, the 128 KiB memory limit, the
+	  real error messages
+	- what a simulator supplies around the machine is played by a library: every ll
+	  function is recorded and answered, by a small model of the world (chat and
+	  listeners, timers, link messages between prims, notecards, HTTP both ways,
+	  permissions and attachments, the linkset data) or by a default of the type it
+	  returns, and a test replaces any answer with test.stub. Time is virtual: a
+	  year of hourly timers takes a fraction of a second. There is no physics, no
+	  inventory but notecards, no other object
+	- a script that fails, loops for ever or takes too much memory fails its test
+	  with the message of the machine and the line; a test that never ends is
+	  stopped and the next ones run. --json gives the results as data
+	- sluaint --run starts one script, without a test, and says what it printed,
+	  which functions it called and the memory it uses
+	- the checker accepts the names test and sim in a file named NAME.test.luau; no
+	  diagnostic was added, removed or reworded, and the reports on the 230 scripts
+	  of the corpus are the same as those of 0.1.1
+	- sluaint --doc NAME --examples shows real uses of a function or an event, taken
+	  from published scripts with their source and license; --notes shows the
+	  caveats and notes of Linden Lab's reference page. Both work offline
+	- sluaint --definitions=DIR checks a script against definitions that are not
+	  built in, to try what Linden Lab has published before a release has it
+	- the launcher has --no-download, the same as SLUAINT_NO_DOWNLOAD=1 for one run
+	- skill: three templates more (a HUD attachment, and two scripts that talk
+	  through link messages), nine in all, each with its tests; the working loop
+	  now has the assistant write and run tests
+	- wiki: a page on testing scripts, with every function of the library
+	- the notices name Ares, the MIT persistence library of the SLua machine, now
+	  linked in the binary
+
 0.1.1: 2026-12-23
 	- the checker itself is unchanged: same SLua sources (secondlife/slua 4dcf1edddc97,
 	  Luau 0.751), same definitions (secondlife/lsl-definitions 680dd394246e), no
