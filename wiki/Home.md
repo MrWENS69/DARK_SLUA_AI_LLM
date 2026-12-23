@@ -26,10 +26,11 @@ door.luau:9:13: error: [E1106] 'touch_strat' is not an SLua event; did you mean 
 1. [Installation](Installation): one command, nothing to compile.
 2. [Using sluaint](Using-sluaint): the command line, the report, the offline reference.
 3. [Diagnostic codes](Diagnostic-codes): what each code means and what to do about it.
-4. [From LSL to SLua](From-LSL-to-SLua): the LSL habits that compile and then fail.
-5. [AI assistants](AI-assistants): the skill that makes an assistant write SLua that works.
-6. [Staying current](Staying-current): how `sluaint` follows SLua while it is in beta.
-7. [Contributing](Contributing): reporting a wrong diagnostic, adding a rule.
+4. [Testing scripts](Testing-scripts): run a script in Linden Lab's SLua machine and check what it does.
+5. [From LSL to SLua](From-LSL-to-SLua): the LSL habits that compile and then fail.
+6. [AI assistants](AI-assistants): the skill that makes an assistant write SLua that works.
+7. [Staying current](Staying-current): how `sluaint` follows SLua while it is in beta.
+8. [Contributing](Contributing): reporting a wrong diagnostic, adding a rule.
 
 The source, the issues and the releases are in the
 [repository](https://github.com/MrWENS69/DARK_SLUA_AI_LLM). Classic LSL has

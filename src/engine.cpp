@@ -268,6 +268,9 @@ struct Engine::Impl
 
     std::map<std::string, std::vector<std::string>> libraryMembers; // library -> sorted member names
     std::vector<std::string> globalNames;
+    // The file being checked is a test of `sluaint --test` (NAME.test.luau): it runs outside the
+    // scripts, where the library of the runner defines `test` and the harness `sim`.
+    bool testFile = false;
 
     explicit Impl(const Options& options)
         : options(options)
@@ -338,6 +341,8 @@ struct Engine::Impl
         // The script assigns it somewhere: the checker only knows the textual order. What can be said
         // for sure, a top-level read above the assignment, is reported by readBeforeAssignment.
         if (facts.globalWrites.count(name))
+            return std::nullopt;
+        if (testFile && (name == "test" || name == "sim"))
             return std::nullopt;
 
         Diagnostic diagnostic;
@@ -590,6 +595,12 @@ struct Engine::Impl
     FileResult check(const std::string& path, const std::string& source)
     {
         FileResult result;
+        testFile = false;
+        for (const char* suffix : {".test.luau", ".test.lua"})
+        {
+            size_t length = strlen(suffix);
+            testFile = testFile || (path.size() > length && path.compare(path.size() - length, length, suffix) == 0);
+        }
         result.path = path;
         std::vector<Diagnostic>& found = result.diagnostics;
 

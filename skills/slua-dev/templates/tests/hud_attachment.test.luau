@@ -1,0 +1,35 @@
+test.case("worn: it asks for permissions and takes the mouselook click", function()
+    local hud = test.load("../hud_attachment.luau")
+    test.equal(#hud:calls("RequestPermissions"), 0, "only rezzed: nothing is asked")
+    hud:attach(test.OWNER)
+    local asked = hud:calls("RequestPermissions")[1]
+    test.equal(asked.args, { test.OWNER, bit32.bor(PERMISSION_TAKE_CONTROLS, PERMISSION_TRIGGER_ANIMATION) })
+    hud:grant()
+    test.equal(hud:calls("TakeControls")[1].args, { CONTROL_ML_LBUTTON, true, true })
+
+    hud:post("control", test.OWNER, CONTROL_ML_LBUTTON, CONTROL_ML_LBUTTON)
+    hud:post("control", test.OWNER, CONTROL_ML_LBUTTON, 0) -- the button kept down: no new click
+    test.equal(hud.printed, { "Mouselook click" })
+end)
+
+test.case("a refused animation permission is said once", function()
+    local hud = test.load("../hud_attachment.luau")
+    hud:attach(test.OWNER)
+    hud:grant(PERMISSION_TAKE_CONTROLS)
+    test.equal(hud.printed, { "Animation permission refused: the HUD will not animate you." })
+end)
+
+test.case("taken off: the controls are released", function()
+    local hud = test.load("../hud_attachment.luau")
+    hud:attach(test.OWNER)
+    hud:grant()
+    hud:detach()
+    test.equal(#hud:calls("ReleaseControls"), 1)
+    test.equal(hud:calls("SetText")[2].args[1], "")
+end)
+
+test.case("already worn when the script starts", function()
+    test.stub("GetAttached", 1)
+    local hud = test.load("../hud_attachment.luau")
+    test.equal(#hud:calls("RequestPermissions"), 1)
+end)

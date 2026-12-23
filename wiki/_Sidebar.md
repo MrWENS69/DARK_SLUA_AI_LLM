@@ -3,6 +3,7 @@
 - [Installation](Installation)
 - [Using sluaint](Using-sluaint)
 - [Diagnostic codes](Diagnostic-codes)
+- [Testing scripts](Testing-scripts)
 - [From LSL to SLua](From-LSL-to-SLua)
 - [AI assistants](AI-assistants)
 - [Staying current](Staying-current)

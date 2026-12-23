@@ -7,6 +7,8 @@ sluaint --strict script.luau        # warnings fail too (CI, assistants)
 sluaint --json src/ > report.json   # the report as data
 cat script.luau | sluaint -         # from standard input
 sluaint --doc ll.HTTPRequest        # the offline reference
+sluaint --test tests/               # run the tests of your scripts
+sluaint --run script.luau           # start a script and see what it does
 ```
 
 ## The report
@@ -55,6 +57,8 @@ Every code is explained in [Diagnostic codes](Diagnostic-codes).
 | `--notes` | with `--doc`: the caveats and notes of Linden Lab's reference page |
 | `--codes` | list every diagnostic code |
 | `--doc NAME...` | the offline reference, see below |
+| `--test PATH...` | run test files (`NAME.test.luau`) in the SLua machine: see [Testing scripts](Testing-scripts) |
+| `--run SCRIPT` | start one script in the SLua machine, every `ll` function simulated, and say what it did |
 | `-V`, `--version` | the version, with the sources it was built from |
 
 ## Type checking: put `--!strict` on the first line

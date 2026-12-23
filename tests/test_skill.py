@@ -62,12 +62,25 @@ class BinaryTest(unittest.TestCase):
             blocks = re.findall(r"^```luau\n(.*?)^```", text, re.S | re.M)
             self.assertGreaterEqual(len(blocks), at_least, name)
             for block in blocks:
+                if block.startswith("test.case("):
+                    self.check_test_block(name, block)
+                    continue
                 self.assertTrue(block.startswith("--!strict\n"), "%s: a block without --!strict:\n%s" % (name, block[:120]))
                 with tempfile.TemporaryDirectory() as tmp:
                     script = pathlib.Path(tmp) / "block.luau"
                     script.write_bytes(block.encode("utf-8"))
                     done = subprocess.run([BINARY, "--strict", str(script)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
                 self.assertEqual(done.returncode, 0, "%s:\n%s\n%s" % (name, block, done.stdout.decode("utf-8")))
+
+    def check_test_block(self, name, block):
+        """A block that is a test is run for real, next to the templates it loads, and must pass."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for template in (SKILL / "templates").glob("*.luau"):
+                (pathlib.Path(tmp) / template.name).write_bytes(template.read_bytes())
+            (pathlib.Path(tmp) / "block.test.luau").write_bytes(block.encode("utf-8"))
+            for arguments in (["--strict", "block.test.luau"], ["--test", "block.test.luau"]):
+                done = subprocess.run([BINARY] + arguments, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+                self.assertEqual(done.returncode, 0, "%s, %s:\n%s\n%s" % (name, arguments[0], block, done.stdout.decode("utf-8")))
 
     def test_the_runtime_errors_quoted_are_the_ones_of_the_facts(self):
         """testing.md quotes what the runtime says: the same texts engine/FACTS.json checks against the sources."""

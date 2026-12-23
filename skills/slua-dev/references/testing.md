@@ -18,6 +18,51 @@ Second Life uses, every name it uses exists in Linden Lab's definitions, the
 types fit where they are checked, and none of the known Second Life mistakes
 is in it. What it does not mean: that the script does what was asked.
 
+## 1b. Run it: tests in the SLua machine
+
+```sh
+sluaint --run path/to/script.luau        # start it: what it prints, what it calls, its memory
+sluaint --test path/to/tests             # every NAME.test.luau there
+```
+
+`sluaint --test` runs the script in Linden Lab's own SLua machine (the real
+compiler, `LLEvents`, `LLTimers`, memory limit and error messages) and plays
+the simulator around it: every `ll` function is recorded and answered, time
+is virtual. Write the test next to the script, one case per behaviour that
+was asked for:
+
+```luau
+test.case("a stranger is told no, a member of the group gets in", function()
+    local door = test.load("door.luau")
+    door:touch(test.AVATAR)
+    test.equal(#door:calls("SetLocalRot"), 0)
+    test.equal(door:chat()[1].text, "This door is for group members.")
+    door:touch({ key = test.AVATAR, group = true })
+    test.equal(#door:calls("SetLocalRot"), 1)
+end)
+```
+
+What a test uses most:
+
+| To do this | Write |
+| --- | --- |
+| load a script and run its top-level code | `local s = test.load("name.luau")` |
+| a touch by the owner, by somebody else, by a group member | `s:touch()`, `s:touch(test.AVATAR)`, `s:touch({ key = test.AVATAR, group = true })` |
+| something said on a channel (heard only if the script listens) | `s:hear(channel, "text", test.AVATAR)` |
+| any other event | `s:post("changed", CHANGED_OWNER)` |
+| let time pass, timers fire | `test.advance(seconds)` |
+| what the script called | `s:calls("SetText")[1].args` |
+| what it said, what it printed | `s:chat()[1].text`, `s.printed` |
+| the answer of an `ll` function | `test.stub("GetObjectDesc", "debug")` |
+| a notecard, an HTTP answer | `test.notecard("config", "a = 1")`, `test.respond(test.requests()[1], 200, body)` |
+| permissions, attachment | `s:grant()`, `s:attach()`, `s:detach()` |
+| a failure that is expected | `test.fails(function() ... end, "text")`, `s:expect_fault()` |
+
+Each template of `../templates/` has its tests in `../templates/tests/`:
+start from the one that looks like your script. A passing test says the
+logic is right; it does not replace the in-world plan of section 5: no
+physics, no inventory but notecards, no other object.
+
 ## 2. Make the type checker see everything
 
 - Put `--!strict` on the first line. Without it a local that has no

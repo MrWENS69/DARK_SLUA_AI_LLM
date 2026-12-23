@@ -11,7 +11,8 @@ corpus, which is neither in the binaries nor in the Python package.
 Every `sluaint` binary is built from, and statically links, Linden Lab's
 [secondlife/slua](https://github.com/secondlife/slua) at the commit named in
 `engine/VERSION.txt`: the SLua fork of Luau (parser, compiler, type checker,
-virtual machine), with the LSL front end Tailslide that the compiler library
+virtual machine, and the executor and test harness `sluaint --test` runs
+scripts in), with the LSL front end Tailslide that the compiler library
 carries. `src/bytecode.cpp` reuses the algorithm of
 `BytecodeBuilder::calcLinesSpan` from the same sources. The license of that
 repository:
@@ -51,6 +52,10 @@ That source tree also contains, and the binary therefore links:
 - **APR base64** (`VM/src/apr/`), from the Apache Portable Runtime, licensed
   to the Apache Software Foundation under the Apache License, Version 2.0, the
   license in `LICENSE`.
+- **Ares** (`VM/src/ares.cpp`), the persistence library of the virtual
+  machine, based on Eris and Pluto, Copyright (c) 2022 by Harold Cindy,
+  Copyright (c) 2013-2015 by Florian Nuecke, MIT License, the same permission
+  notice as above. The executor `sluaint --test` runs scripts in uses it.
 
 ## Second Life definitions: MIT License
 
