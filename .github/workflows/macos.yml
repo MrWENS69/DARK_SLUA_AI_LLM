@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "runner/**"
+      - "examples/**"
       - "cmake/**"
       - "CMakeLists.txt"
       - "engine/**"
