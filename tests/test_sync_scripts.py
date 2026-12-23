@@ -17,6 +17,7 @@ case "$1 $2" in
   "pr list")
     case " $* " in
       *" --head "*) cat "$GH_ANSWERS/head" 2>/dev/null ;;
+      *" --state closed "*) cat "$GH_ANSWERS/closed" 2>/dev/null ;;
       *) cat "$GH_ANSWERS/open" 2>/dev/null ;;
     esac ;;
   "pr create") echo "https://example.invalid/pull/7" ;;
@@ -106,6 +107,16 @@ class OpenSyncPullRequestTest(unittest.TestCase):
         for number in ("3", "4"):
             self.assertIn("[workflow] pr close %s --delete-branch --comment Superseded by https://example.invalid/pull/7." % number, calls)
 
+    def test_the_branches_of_closed_pull_requests_of_the_same_kind_are_removed(self):
+        for branch in ("definitions/aaaaaaaaaaaa", "engine/bbbbbbbbbbbb"):
+            self.git(self.work, "push", "--quiet", "origin", "main:" + branch)
+        # the second name is one no sync creates: it is not touched, whatever gh answers
+        (self.answers / "closed").write_text("definitions/aaaaaaaaaaaa\ndefinitions/gone-already\nmain\n", encoding="utf-8")
+        code, out, _calls = self.sync()
+        self.assertEqual(code, 0, out)
+        branches = self.git(self.origin, "branch", "--format=%(refname:short)").split()
+        self.assertEqual(sorted(branches), ["definitions/0123456789ab", "engine/bbbbbbbbbbbb", "main"])
+
     def test_a_sync_already_proposed_is_not_proposed_twice(self):
         for answer in ("5 OPEN MERGEABLE 1", "5 CLOSED UNKNOWN 1", "5 MERGED UNKNOWN 1", "5 OPEN CONFLICTING 2"):
             (self.answers / "head").write_text(answer + "\n", encoding="utf-8")
@@ -167,6 +178,12 @@ class WorkflowsTest(unittest.TestCase):
                        "github.event.workflow_run.conclusion == 'success'"):
             self.assertIn(needed, text)
         self.assertNotIn("pull_request_target", text)
+
+    def test_a_failed_run_shows_its_end_in_the_pull_request(self):
+        for name in ("update-definitions.yml", "update-engine.yml"):
+            self.assertIn("< sync-tests.txt | tail -c 6000", self.read(name), name)
+        check = (ROOT / ".github" / "sync-check.sh").read_text(encoding="utf-8")
+        self.assertIn("grep -n -E '(^|[^a-zA-Z])(error|Error|FAILED|fatal)([^a-zA-Z]|$)' sync-build.txt", check)
 
     def test_ci_can_be_started_on_a_branch(self):
         self.assertIn("  workflow_dispatch:", self.read("ci.yml"))

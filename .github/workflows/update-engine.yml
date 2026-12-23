@@ -145,7 +145,7 @@ jobs:
               echo "The end of the build or of the test run:"
               echo
               echo '```'
-              clean 6000 < sync-tests.txt
+              clean 100000 < sync-tests.txt | tail -c 6000       # the end is where a run says what failed
               echo '```'
             fi
           } > body.md

@@ -89,3 +89,10 @@ for old in $olds; do
   gh pr close "$old" --delete-branch --comment "Superseded by $url." ||
     echo "::warning::could not close #$old or delete its branch, check it by hand"
 done
+# a pull request of this kind that a maintainer closed leaves its branch behind: remove those
+for stale in $(gh pr list --base "$base" --state closed --limit 30 --json headRefName,isCrossRepository \
+  --jq ".[] | select(.isCrossRepository == false and (.headRefName | startswith(\"$prefix/\")) and .headRefName != \"$branch\") | .headRefName"); do
+  if echo "$stale" | grep -Eq "^$prefix/[0-9a-z.-]{4,40}\$" && git ls-remote --exit-code --heads origin "$stale" >/dev/null 2>&1; then
+    git push origin --delete "$stale" || echo "::warning::could not delete the branch $stale"
+  fi
+done
