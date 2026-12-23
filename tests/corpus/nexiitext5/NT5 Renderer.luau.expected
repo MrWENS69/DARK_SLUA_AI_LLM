@@ -1,0 +1,6 @@
+tests/corpus/nexiitext5/NT5 Renderer.luau:130:5: warning: [W4004] this test is always true: a number is never false in Lua, 0 included: compare it, `~= 0`
+tests/corpus/nexiitext5/NT5 Renderer.luau:485:2: warning: [W2001] Expected this to be '{number}', but got '{nil} | {number}' caused by: Not all union options are compatible. Expected this to be exactly '{number}', but got '{nil}' caused by: Property '[indexer value]' is not compatible. Expected this to be exactly 'number', but got 'nil'
+tests/corpus/nexiitext5/NT5 Renderer.luau:631:8: warning: [W3004] Variable 'renderedCluster' shadows previous declaration at line 474
+tests/corpus/nexiitext5/NT5 Renderer.luau:641:19: warning: [W2001] Expected this to be 'Cluster', but got 'nil'
+tests/corpus/nexiitext5/NT5 Renderer.luau:642:18: warning: [W2001] Expected this to be 'Island', but got 'nil'
+1 file(s), 0 error(s), 5 warning(s)

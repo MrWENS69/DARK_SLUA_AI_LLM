@@ -1,0 +1,3 @@
+tests/corpus/nexiitext5/Chatter.luau:14:16: warning: [W4004] this test is always true: a string is never false in Lua, "" included: compare it, `~= ""`
+tests/corpus/nexiitext5/Chatter.luau:27:130: warning: [W2001] Expected this to be 'uuid', but got '"" | "???" | "Loading..." | any' caused by: Not all union options are compatible. Expected this to be 'uuid', but got '"???"'
+1 file(s), 0 error(s), 2 warning(s)

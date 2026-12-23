@@ -2,3 +2,5 @@
 * text=auto eol=lf
 *.png binary
 *.zip binary
+# third-party scripts are kept exactly as published
+tests/corpus/** -text

@@ -1,0 +1,6 @@
+Source: https://github.com/secondlife/slua
+Commit: 4dcf1edddc97901f5abc67683461d96fca81eced
+Date: 2026-12-20
+License: MIT (see LICENSE in this folder)
+Copyright: Linden Lab, Roblox Corporation, Lua.org and PUC-Rio
+Content: the SLua scripts of the conformance tests of the SLua runtime, copied byte for byte.

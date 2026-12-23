@@ -1,0 +1,4 @@
+tests/corpus/slua-conformance/llprim_particle.lua:15:39: error: [E1101] 'serialize_particles' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/llprim_particle.lua:24:27: error: [E1101] 'serialize_particles' is not defined: it is nil when this line runs
+tests/corpus/slua-conformance/llprim_particle.lua:69:23: error: [E1101] 'serialize_particles' is not defined: it is nil when this line runs
+1 file(s), 3 error(s), 0 warning(s) -> FAIL

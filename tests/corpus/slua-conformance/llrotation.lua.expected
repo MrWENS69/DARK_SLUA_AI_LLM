@@ -1,0 +1,7 @@
+tests/corpus/slua-conformance/llrotation.lua:159:32: warning: [W2001] Expected this to be 'quaternion', but got 'vector'
+tests/corpus/slua-conformance/llrotation.lua:161:12: warning: [W2002] Argument count mismatch. Function 'pcall' expects 4 arguments, but only 3 are specified
+tests/corpus/slua-conformance/llrotation.lua:162:53: warning: [W2001] Expected this to be 'number', but got 'string'
+tests/corpus/slua-conformance/llrotation.lua:163:31: warning: [W2001] Expected this to be 'quaternion', but got 'number'
+tests/corpus/slua-conformance/llrotation.lua:164:32: warning: [W2001] Expected this to be 'quaternion', but got 'nil'
+tests/corpus/slua-conformance/llrotation.lua:165:12: warning: [W2002] Argument count mismatch. Function 'pcall' expects 3 arguments, but only 2 are specified
+1 file(s), 0 error(s), 6 warning(s)

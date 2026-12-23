@@ -1,0 +1,17 @@
+tests/corpus/slua-conformance/llcompat.lua:3:8: warning: [W3022] Member 'll.List2Float' is deprecated. Use '[]' and 'tonumber' instead.
+tests/corpus/slua-conformance/llcompat.lua:4:8: warning: [W3022] Member 'll.List2Integer' is deprecated. Use '[]', 'tonumber', and 'math.modf' instead.
+tests/corpus/slua-conformance/llcompat.lua:5:8: warning: [W3022] Member 'll.List2Float' is deprecated. Use '[]' and 'tonumber' instead.
+tests/corpus/slua-conformance/llcompat.lua:7:18: warning: [W3022] Member 'll.List2Float' is deprecated. Use '[]' and 'tonumber' instead.
+tests/corpus/slua-conformance/llcompat.lua:10:8: warning: [W3022] Member 'llcompat.List2Float' is deprecated
+tests/corpus/slua-conformance/llcompat.lua:11:8: warning: [W3022] Member 'llcompat.List2Float' is deprecated
+tests/corpus/slua-conformance/llcompat.lua:12:8: warning: [W3022] Member 'llcompat.List2Float' is deprecated
+tests/corpus/slua-conformance/llcompat.lua:13:8: warning: [W3022] Member 'llcompat.List2Integer' is deprecated
+tests/corpus/slua-conformance/llcompat.lua:17:22: warning: [W3022] Member 'll.ListReplaceList' is deprecated, use 't[n] = x' instead. Unnecessary table copying.
+tests/corpus/slua-conformance/llcompat.lua:18:22: warning: [W3022] Member 'll.ListReplaceList' is deprecated, use 't[n] = x' instead. Unnecessary table copying.
+tests/corpus/slua-conformance/llcompat.lua:19:22: warning: [W3022] Member 'll.ListReplaceList' is deprecated, use 't[n] = x' instead. Unnecessary table copying.
+tests/corpus/slua-conformance/llcompat.lua:20:22: warning: [W3022] Member 'll.ListReplaceList' is deprecated, use 't[n] = x' instead. Unnecessary table copying.
+tests/corpus/slua-conformance/llcompat.lua:21:22: warning: [W3022] Member 'll.ListReplaceList' is deprecated, use 't[n] = x' instead. Unnecessary table copying.
+tests/corpus/slua-conformance/llcompat.lua:24:22: warning: [W3022] Member 'llcompat.ListReplaceList' is deprecated
+tests/corpus/slua-conformance/llcompat.lua:25:22: warning: [W3022] Member 'llcompat.ListReplaceList' is deprecated
+tests/corpus/slua-conformance/llcompat.lua:26:22: warning: [W3022] Member 'llcompat.ListReplaceList' is deprecated
+1 file(s), 0 error(s), 16 warning(s)

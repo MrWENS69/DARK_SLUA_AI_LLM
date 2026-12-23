@@ -1,0 +1,6 @@
+Source: https://github.com/i-doll/rezless
+Commit: a7d5401ba85c57de173f9c1010c6d47042e9918a
+Date: 2026-12-23
+License: MIT (see LICENSE in this folder)
+Copyright: Five
+Content: the SLua example scripts of a test framework for LSL and SLua, copied byte for byte.

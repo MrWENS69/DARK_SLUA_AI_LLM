@@ -1,0 +1,7 @@
+tests/corpus/read-from-notebook/read_all_contents_of_notebook.lua:17:7: warning: [W3007] Variable 'kQuery' is never used; prefix with '_' to silence
+tests/corpus/read-from-notebook/read_all_contents_of_notebook.lua:22:7: warning: [W3007] Variable 'key' is never used; prefix with '_' to silence
+tests/corpus/read-from-notebook/read_all_contents_of_notebook.lua:22:11: warning: [W3005] A new statement is on the same line; add semi-colon on previous statement to silence
+tests/corpus/read-from-notebook/read_all_contents_of_notebook.lua:27:5: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+tests/corpus/read-from-notebook/read_all_contents_of_notebook.lua:30:9: warning: [W3022] Member 'll.OwnerSay' is deprecated, use 'print' instead
+tests/corpus/read-from-notebook/read_all_contents_of_notebook.lua:40:4: warning: [W3003] Global 'max_loops' is only used in the enclosing function 'main'; consider changing it to local
+1 file(s), 0 error(s), 6 warning(s)

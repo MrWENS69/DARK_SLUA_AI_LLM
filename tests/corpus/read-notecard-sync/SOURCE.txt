@@ -1,0 +1,6 @@
+Source: https://github.com/A-Salyx/SLua-Read-Notecard-Sync-Prototype
+Commit: 2bf2760c9a05184856b5a655cab15b7faeb7be31
+Date: 2025-12-09
+License: CC0-1.0 (see LICENSE in this folder)
+Copyright: dedicated to the public domain by its author
+Content: a notecard reader written with coroutines, copied byte for byte.

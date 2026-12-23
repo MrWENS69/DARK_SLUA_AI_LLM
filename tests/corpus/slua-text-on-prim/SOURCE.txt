@@ -1,0 +1,6 @@
+Source: https://github.com/LiamHoffen/slua-text-on-prim
+Commit: 932237f6a3f3045667b8a698a280d33ead4a3159
+Date: 2025-11-18
+License: MIT (see LICENSE in this folder)
+Copyright: Liam Hoffen
+Content: text on eight-face mesh prims, copied byte for byte.
