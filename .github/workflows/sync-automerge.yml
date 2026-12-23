@@ -89,6 +89,6 @@ jobs:
           fi
           echo "merged #$number"
           # a merge made with this token starts no workflow: start what a push to the default branch starts
-          for workflow in release.yml ci.yml macos.yml; do
+          for workflow in release.yml ci.yml macos.yml wiki.yml; do
             gh workflow run "$workflow" --ref "$BASE" || echo "::warning::could not start $workflow on $BASE"
           done

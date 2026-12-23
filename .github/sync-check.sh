@@ -41,8 +41,8 @@ else
   tail -n 60 sync-build.txt > sync-tests.txt
 fi
 
-git diff --stat -- tests/corpus skills | tail -n 40 > sync-diff.txt
-git diff -- 'tests/corpus/**/*.expected' skills | head -n 300 >> sync-diff.txt
+git diff --stat -- tests/corpus skills wiki | tail -n 40 > sync-diff.txt
+git diff -- 'tests/corpus/**/*.expected' skills wiki | head -n 300 >> sync-diff.txt
 rm -f sync-tests-run.txt sync-build.txt
 echo "state: $state"
 if [ -n "$GITHUB_OUTPUT" ]; then

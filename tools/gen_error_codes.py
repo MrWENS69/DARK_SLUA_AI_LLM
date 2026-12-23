@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Regenerate skills/slua-dev/references/error-codes.md from `sluaint --codes --json`.
+"""Regenerate the table of diagnostic codes from `sluaint --codes --json`.
 
-    python tools/gen_error_codes.py            # rewrite the file
-    python tools/gen_error_codes.py --check    # exit 1 when it is out of date
+    python tools/gen_error_codes.py            # rewrite the files
+    python tools/gen_error_codes.py --check    # exit 1 when one is out of date
 
-The table of codes lives in src/diagnostics.cpp; what to do about each code of
-sluaint's own is written here, next to the table it completes. The binary is
-looked up in --sluaint, SLUAINT and build/. Standard library only.
+Two files hold the same table: skills/slua-dev/references/error-codes.md, for
+the assistants, and wiki/Diagnostic-codes.md, the page of the wiki. The table
+of codes lives in src/diagnostics.cpp; what to do about each code of sluaint's
+own is written here, next to the table it completes. The binary is looked up
+in --sluaint, SLUAINT and build/. Standard library only.
 """
 
 import argparse
@@ -17,7 +19,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TARGET = ROOT / "skills" / "slua-dev" / "references" / "error-codes.md"
+TARGETS = (ROOT / "skills" / "slua-dev" / "references" / "error-codes.md", ROOT / "wiki" / "Diagnostic-codes.md")
 
 # What to do about it, for the codes that are sluaint's own (the Luau ones say it in their message).
 FIXES = {
@@ -88,7 +90,7 @@ def render(codes):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when the file is out of date")
+    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file is out of date")
     parser.add_argument("--sluaint", help="the sluaint binary (also: SLUAINT)")
     args = parser.parse_args(argv)
     sluaint = find_sluaint(args.sluaint)
@@ -104,13 +106,17 @@ def main(argv=None):
         print("FIXES is out of step with the binary: unknown %s, without advice %s" % (stray, missing), file=sys.stderr)
         return 1
     text = render(codes)
-    current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
+    stale = [target for target in TARGETS if not target.exists() or target.read_text(encoding="utf-8") != text]
     if args.check:
-        print("up to date" if current == text else "%s is out of date: run tools/gen_error_codes.py" % TARGET.relative_to(ROOT))
-        return 0 if current == text else 1
-    with open(TARGET, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(text)
-    print("%s: %d codes" % (TARGET.relative_to(ROOT), len(codes)))
+        for target in stale:
+            print("%s is out of date: run tools/gen_error_codes.py" % target.relative_to(ROOT).as_posix())
+        if not stale:
+            print("up to date")
+        return 1 if stale else 0
+    for target in stale:
+        with open(target, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+    print("%d codes; written: %s" % (len(codes), ", ".join(target.relative_to(ROOT).as_posix() for target in stale) or "nothing, up to date"))
     return 0
 
 
