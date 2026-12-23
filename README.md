@@ -307,8 +307,10 @@ of the binary are skipped and the Python tools are tested alone.
 - The skill's templates must pass `sluaint --strict`, and the code table of
   the skill must be the binary's.
 
-CI builds and runs all of it on Linux, macOS and Windows, and runs the Python
-tools on Python 3.8, the oldest supported version.
+CI builds and runs all of it on Linux and Windows for every pull request, and
+runs the Python tools on Python 3.8, the oldest supported version. macOS has
+a workflow of its own, on every push to `main`; the release workflow builds
+and tests the five binaries before it publishes them.
 
 ## Keeping up with Second Life
 
