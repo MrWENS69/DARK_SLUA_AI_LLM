@@ -1,4 +1,5 @@
 // sluaint: a linter for Second Life SLua scripts.
+#include "doc.h"
 #include "engine.h"
 #include "report.h"
 #include "util.h"
@@ -19,9 +20,12 @@ using namespace sluaint;
 static const char kUsage[] =
     "sluaint [options] PATH...     check SLua scripts: files, directories (scanned for\n"
     "                              *.luau, *.slua and *.lua), or - for standard input\n"
+    "sluaint --doc NAME...         the reference of functions, events, constants and types,\n"
+    "                              offline: an exact name (ll.Say, llSay, listen, PUBLIC_CHANNEL,\n"
+    "                              HttpRequestParams) or a prefix (ll.GetSub, PRIM_, lljson.)\n"
     "\n"
     "  --strict              warnings fail too\n"
-    "  --json                JSON report on standard output instead of text\n"
+    "  --json                JSON on standard output instead of text (reports, --doc, --codes)\n"
     "  -q, --quiet           only the summary line\n"
     "  --mode=MODE           type checking of a script that has no --!strict, --!nonstrict or\n"
     "                        --!nocheck comment: nonstrict (default), strict or nocheck\n"
@@ -40,7 +44,8 @@ static const char kUsage[] =
     "do what was meant.\n"
     "\n"
     "Exit status: 0 clean, 1 at least one error (or warning with --strict), 2 the check could\n"
-    "not be done (unknown option, path not found, no script found).\n";
+    "not be done (unknown option, path not found, no script found). With --doc: 0 every name\n"
+    "found, 1 at least one name matched nothing.\n";
 
 static void say(const std::string& text)
 {
@@ -81,14 +86,15 @@ int main(int argc, char** argv)
     bool strict = false, json = false, quiet = false, assertMarkers = false, listCodes = false;
     std::string stdinName = "stdin.luau";
     std::vector<std::string> paths;
-    bool onlyPaths = false;
+    std::vector<std::string> docNames;
+    bool onlyPaths = false, doc = false;
 
     for (int i = 1; i < argc; ++i)
     {
         std::string arg = argv[i];
         if (onlyPaths || arg == "-" || arg.empty() || arg[0] != '-')
         {
-            paths.push_back(arg);
+            (doc ? docNames : paths).push_back(arg);
             continue;
         }
         if (arg == "--")
@@ -118,6 +124,8 @@ int main(int argc, char** argv)
             assertMarkers = true;
         else if (arg == "--codes")
             listCodes = true;
+        else if (arg == "--doc")
+            doc = true; // every name after it is looked up
         else if (arg == "--no-lint")
             options.lint = false;
         else if (arg == "--no-rules")
@@ -152,8 +160,16 @@ int main(int argc, char** argv)
         say(codesReport(json));
         return 0;
     }
+    if (doc)
+    {
+        if (!paths.empty())
+            return usageError("--doc takes names only, after it: check scripts in another run");
+        if (docNames.empty())
+            return usageError("--doc needs a name: sluaint --doc ll.Say");
+        return showDoc(docNames, json);
+    }
     if (paths.empty())
-        return usageError("give SLua scripts or directories to check");
+        return usageError("give SLua scripts or directories to check, or --doc NAME");
 
     Run run;
     run.strict = strict;

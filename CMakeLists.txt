@@ -101,6 +101,7 @@ add_executable(sluaint
     src/main.cpp
     src/bytecode.cpp
     src/diagnostics.cpp
+    src/doc.cpp
     src/engine.cpp
     src/json.cpp
     src/reference.cpp

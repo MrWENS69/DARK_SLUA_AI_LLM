@@ -1,5 +1,9 @@
 #include "json.h"
 
+#include "util.h"
+
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 
 namespace sluaint
@@ -277,6 +281,47 @@ bool parseJson(std::string_view text, Json& out, std::string& error)
         return false;
     }
     return true;
+}
+
+std::string dumpJson(const Json& value)
+{
+    switch (value.kind)
+    {
+    case Json::Kind::Null:
+        return "null";
+    case Json::Kind::Bool:
+        return value.boolean ? "true" : "false";
+    case Json::Kind::Number:
+    {
+        char buffer[40];
+        if (value.number == std::floor(value.number) && std::fabs(value.number) < 1e15)
+            snprintf(buffer, sizeof(buffer), "%.0f", value.number);
+        else
+            snprintf(buffer, sizeof(buffer), "%.17g", value.number);
+        return buffer;
+    }
+    case Json::Kind::String:
+        return jsonString(value.string);
+    case Json::Kind::Array:
+    {
+        std::string out = "[";
+        for (size_t i = 0; i < value.array.size(); ++i)
+            out += (i ? ", " : "") + dumpJson(value.array[i]);
+        return out + "]";
+    }
+    case Json::Kind::Object:
+    {
+        std::string out = "{";
+        bool first = true;
+        for (const auto& [key, member] : value.object)
+        {
+            out += (first ? "" : ", ") + jsonString(key) + ": " + dumpJson(member);
+            first = false;
+        }
+        return out + "}";
+    }
+    }
+    return "null";
 }
 
 } // namespace sluaint

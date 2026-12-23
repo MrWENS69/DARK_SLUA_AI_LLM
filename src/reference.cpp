@@ -73,6 +73,20 @@ std::string optionType(const std::string& type)
 
 } // namespace
 
+const char* removedHint(const std::string& member)
+{
+    static const std::pair<const char*, const char*> hints[] = {
+        {"SetTimerEvent", "use LLTimers:every(seconds, handler) or LLTimers:once(seconds, handler)"},
+        {"ResetTime", "keep your own start time, from ll.GetTime() or os.clock()"},
+        {"GetAndResetTime", "keep your own start time, from ll.GetTime() or os.clock()"},
+        {"SetMemoryLimit", "an SLua script cannot change its memory limit"},
+    };
+    for (const auto& [name, hint] : hints)
+        if (member == name)
+            return hint;
+    return nullptr;
+}
+
 const Json* Reference::function(const std::string& name) const
 {
     return functions ? functions->get(name) : nullptr;
