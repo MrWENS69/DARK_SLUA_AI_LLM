@@ -15,6 +15,7 @@ on:
 permissions:
   actions: write                    # start the missing jobs again
   checks: read                      # why a job stopped
+  issues: write                     # say that a platform failed for real
   contents: read
 
 concurrency:

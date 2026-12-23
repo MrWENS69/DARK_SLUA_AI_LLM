@@ -1,9 +1,8 @@
 #!/bin/sh
 # The Homebrew formula and the Scoop manifest of a release, from its SHA256SUMS.txt.
 # Usage: sh .github/packaging.sh v0.1.0 dist/SHA256SUMS.txt dist
-# Writes sluaint-llm.json into the output folder, and sluaint-llm.rb when both macOS archives are in
-# the checksums: the formula names the four archives of Linux and macOS, and a release is out before
-# its macOS binaries are (release.yml).
+# Writes sluaint-llm.json into the output folder when the archive of Windows is in the checksums, and
+# sluaint-llm.rb when the four of Linux and macOS are: the platforms join a release one by one.
 set -e
 tag="$1"
 sums="$2"
@@ -24,11 +23,15 @@ sum() {
   echo "$value"
 }
 
-linux_x64=$(sum linux64)
-linux_arm=$(sum linux-arm64)
-win=$(sum win64)
+has() {
+  for suffix in "$@"; do
+    grep -qF "  sluaint_${tag}_$suffix.zip" "$sums" || return 1
+  done
+}
 
-if [ "$(grep -c '_macos-' "$sums")" -ge 2 ]; then
+if has linux64 linux-arm64 macos-arm64 macos-x64; then
+  linux_x64=$(sum linux64)
+  linux_arm=$(sum linux-arm64)
   mac_arm=$(sum macos-arm64)
   mac_x64=$(sum macos-x64)
   cat > "$out/sluaint-llm.rb" <<FORMULA
@@ -76,8 +79,14 @@ class SluaintLlm < Formula
 end
 FORMULA
 else
-  echo "a macOS archive is not there yet: no formula"
+  echo "an archive of Linux or macOS is not there yet: no formula"
 fi
+
+if ! has win64; then
+  echo "the archive of Windows is not there yet: no manifest"
+  exit 0
+fi
+win=$(sum win64)
 
 cat > "$out/sluaint-llm.json" <<MANIFEST
 {

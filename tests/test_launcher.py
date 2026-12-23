@@ -32,7 +32,8 @@ def release(tag="v1.2.3", blob=None, sums=None, suffix=None):
     name = "sluaint_%s_%s.zip" % (tag, suffix)
     if sums is None:
         sums = "%s  %s\n" % (hashlib.sha256(blob).hexdigest(), name)
-    urls = {"https://example.invalid/" + name: blob, "https://example.invalid/SHA256SUMS.txt": sums.encode("utf-8")}
+    base = "https://example.invalid/%s/" % tag
+    urls = {base + name: blob, base + "SHA256SUMS.txt": sums.encode("utf-8")}
     description = {
         "tag_name": tag,
         "assets": [{"name": os.path.basename(url), "browser_download_url": url} for url in urls],
@@ -120,9 +121,24 @@ class DownloadTest(LauncherTestCase):
     def test_release_without_checksums_is_refused(self):
         description, urls = release()
         description["assets"] = [a for a in description["assets"] if a["name"] != "SHA256SUMS.txt"]
-        self.serve(urls, latest=description)
+        self.serve(urls, latest=description, releases=[description])
         self.assertIsNone(launcher.find_binary(True))
-        self.assertTrue(any("unverified" in line for line in self.logged))
+        self.assertTrue(any("has no checksum for linux64 yet" in line for line in self.logged))
+
+    def test_a_binary_whose_checksum_is_not_there_yet_leaves_the_one_before(self):
+        """An archive joins a release a moment before its line in the checksums."""
+        previous, urls = release(tag="v1.9.0")
+        for listed in (None, "0" * 64 + "  sluaint_v1.10.0_win64.zip\n"):
+            latest, more = release(tag="v1.10.0")
+            for asset in list(latest["assets"]):
+                if asset["name"] == "SHA256SUMS.txt":
+                    if listed is None:
+                        latest["assets"].remove(asset)
+                    else:
+                        more[asset["browser_download_url"]] = listed.encode()
+            self.serve(dict(urls, **more), latest=latest, releases=[latest, previous])
+            self.assertEqual(launcher.download_binary(), os.path.join(launcher.cache_dir(), "v1.9.0", launcher.BINARY))
+            self.assertTrue(any("release v1.10.0 has no checksum for linux64 yet" in line for line in self.logged))
 
     def test_release_without_this_platform(self):
         description, urls = release(suffix="macos-arm64")

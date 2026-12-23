@@ -4,8 +4,8 @@ name: macOS
 # unavailable for hours. Started by every push to main, this workflow was
 # cancelled by the next push before it found a machine, nearly every time. So
 # it runs once a night, on what main is then, and on demand for a branch. The
-# release workflow builds and tests both macOS binaries on its own before it
-# publishes them.
+# release workflow builds and tests each binary on its own before it publishes
+# it.
 
 on:
   schedule:
