@@ -84,27 +84,68 @@ std::string siblingPath(const std::string& file, const std::string& relative)
     return (base / fs::u8path(relative)).lexically_normal().generic_u8string();
 }
 
+size_t utf8Sequence(std::string_view text)
+{
+    if (text.empty())
+        return 0;
+    unsigned char lead = static_cast<unsigned char>(text[0]);
+    if (lead < 0x80)
+        return 1;
+    size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC2 ? 2 : 0;
+    if (length == 0 || lead > 0xF4 || text.size() < length)
+        return 0;
+    for (size_t i = 1; i < length; ++i)
+        if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80)
+            return 0;
+    unsigned char second = static_cast<unsigned char>(text[1]);
+    // overlong forms, UTF-16 surrogates and code points above U+10FFFF are not UTF-8
+    if ((lead == 0xE0 && second < 0xA0) || (lead == 0xED && second > 0x9F) || (lead == 0xF0 && second < 0x90) ||
+        (lead == 0xF4 && second > 0x8F))
+        return 0;
+    return length;
+}
+
+bool stripByteOrderMark(std::string& text)
+{
+    if (text.compare(0, 3, "\xEF\xBB\xBF") != 0)
+        return false;
+    text.erase(0, 3);
+    return true;
+}
+
 std::string oneLine(std::string_view text, size_t limit)
 {
     std::string out;
     out.reserve(text.size());
     bool space = false;
-    for (unsigned char c : text)
+    for (size_t i = 0; i < text.size();)
     {
+        unsigned char c = static_cast<unsigned char>(text[i]);
         if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f')
         {
             space = !out.empty();
+            ++i;
             continue;
         }
         if (space)
             out += ' ';
         space = false;
-        out += c < 0x20 || c == 0x7f ? '?' : char(c);
+        size_t length = utf8Sequence(text.substr(i));
+        if (length == 0 || c < 0x20 || c == 0x7f)
+        {
+            out += '?';
+            ++i;
+        }
+        else
+        {
+            out.append(text.substr(i, length));
+            i += length;
+        }
     }
     if (out.size() > limit)
     {
         size_t cut = limit;
-        while (cut > 0 && (static_cast<unsigned char>(out[cut]) & 0xC0) == 0x80) // not in the middle of a UTF-8 sequence
+        while (cut > 0 && (static_cast<unsigned char>(out[cut]) & 0xC0) == 0x80) // not in the middle of a sequence
             --cut;
         out.resize(cut);
         out += "...";
@@ -172,8 +213,23 @@ std::optional<std::string> closest(std::string_view name, const std::vector<std:
 std::string jsonString(std::string_view text)
 {
     std::string out = "\"";
-    for (unsigned char c : text)
+    for (size_t i = 0; i < text.size();)
     {
+        unsigned char c = static_cast<unsigned char>(text[i]);
+        size_t length = utf8Sequence(text.substr(i));
+        if (length == 0)
+        {
+            out += "\\ufffd";
+            ++i;
+            continue;
+        }
+        if (length > 1)
+        {
+            out.append(text.substr(i, length));
+            i += length;
+            continue;
+        }
+        ++i;
         switch (c)
         {
         case '"':

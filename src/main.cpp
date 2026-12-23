@@ -220,6 +220,7 @@ int main(int argc, char** argv)
             run.failures.push_back({input.path, "cannot be read"});
             continue;
         }
+        stripByteOrderMark(*source); // the mark of an editor, not a character of the script
         FileResult result = engine.check(input.path, *source);
         if (assertMarkers)
         {

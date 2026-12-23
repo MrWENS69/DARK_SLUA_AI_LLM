@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -140,6 +141,30 @@ class CommandLineTest(BinaryTestCase):
         code, out, _ = run("-", stdin='local text = "h\u00e9llo \u2713"\r\nprint(text)\r\nllSay(0, text)\r\n'.encode("utf-8"))
         self.assertEqual(code, 1)
         self.assertTrue(out.startswith("stdin.luau:3:1: error: [E1101]"), out)
+
+    def test_byte_order_mark_is_not_part_of_the_script(self):
+        code, out, _ = run("-", stdin=b"\xef\xbb\xbflocal x = 1\nprint(x)\n")
+        self.assertEqual((code, out), (0, "1 file(s), 0 error(s), 0 warning(s)\n"))
+        code, out, _ = run("-", stdin=b"\xef\xbb\xbfllSay(0, 'x')\n")
+        self.assertTrue(out.startswith("stdin.luau:1:1: error: [E1101]"), out)
+
+    def test_bytes_that_are_not_utf8(self):
+        source = b'local s = "\xff\xfe"\nprint(s)\nlocal caf\xc3\xa9 = 1\nlocal bad\xe9 = 2\n'
+        code, out, _ = run("-", stdin=source)       # decoding the report as UTF-8 does not fail
+        self.assertEqual(code, 1)
+        self.assertIn("[E1001]", out)
+        code, out, _ = run("--json", "-", stdin=source)
+        report = json.loads(out)
+        self.assertEqual(report["total"]["files"], 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            if os.name != "nt" and sys.platform != "darwin":
+                name = os.path.join(os.fsencode(tmp), b"caf\xe9.luau")       # a file name that is not UTF-8
+                with open(name, "wb") as handle:
+                    handle.write(b"local unused = 1\n")
+                done = subprocess.run([BINARY, "--json", name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+                report = json.loads(done.stdout.decode("utf-8"))
+                self.assertIn("\ufffd.luau", report["files"][0]["path"])
+                self.assertEqual(report["files"][0]["warnings"], 1)
 
     def test_disable(self):
         code, out, _ = run("--disable=W3007,E1101", "tests/scripts/cli")
