@@ -21,6 +21,13 @@ bool hasScriptExtension(const std::string& path);
 
 // "dir/name" joined with a forward slash, for the files a script requires.
 std::string siblingPath(const std::string& file, const std::string& relative);
+// The name of a file without its folder.
+std::string fileName(const std::string& path);
+// An absolute path named as `like` is: from the current folder when `like` is relative. One file then
+// has one name, however it was found.
+std::string namedLike(const std::string& path, const std::string& like);
+// The folder of a file and the ones above it, absolute, the nearest first, `most` at most.
+std::vector<std::string> foldersAbove(const std::string& file, int most);
 
 // All whitespace runs become one space, the ends are trimmed, control characters and bytes that are
 // not UTF-8 become '?', and the result is cut to `limit` bytes.

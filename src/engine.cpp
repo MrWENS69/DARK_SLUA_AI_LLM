@@ -1,6 +1,7 @@
 #include "engine.h"
 
 #include "definitions.h"
+#include "modules.h"
 #include "reference.h"
 #include "rules.h"
 #include "util.h"
@@ -60,22 +61,16 @@ struct ScriptResolver : Luau::FileResolver
         return std::nullopt;
     }
 
-    // require("./helper") names a file next to the script; in-world there is no require, the editor
-    // tooling inlines such files before upload.
+    // require("helper") names a file next to the script; in-world there is no require, the editor
+    // extension of Linden Lab writes such files into the script before upload.
     std::optional<Luau::ModuleInfo> resolveModule(const Luau::ModuleInfo* context, Luau::AstExpr* node, const Luau::TypeCheckLimits&) override
     {
         Luau::AstExprConstantString* literal = node->as<Luau::AstExprConstantString>();
         if (!context || !literal)
             return std::nullopt;
-        std::string wanted(literal->value.data, literal->value.size);
-        if (wanted.empty() || wanted.find('\0') != std::string::npos)
-            return std::nullopt;
-        for (const char* suffix : {"", ".luau", ".slua", ".lua"})
-        {
-            std::string candidate = siblingPath(context->name, wanted + suffix);
-            if (isRegularFile(candidate))
-                return Luau::ModuleInfo{candidate};
-        }
+        std::string error;
+        if (std::optional<std::string> path = resolveRequire(context->name, std::string(literal->value.data, literal->value.size), error))
+            return Luau::ModuleInfo{*path};
         return std::nullopt;
     }
 

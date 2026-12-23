@@ -122,6 +122,7 @@ add_executable(sluaint
     src/reference.cpp
     src/report.cpp
     src/rules.cpp
+    src/modules.cpp
     src/bridge.cpp
     src/hashes.cpp
     src/runner.cpp
