@@ -220,6 +220,20 @@ class RunTest(LauncherTestCase):
                 self.assertEqual(launcher.main([script, "--strict", "a b.luau"]), 3)
         self.assertEqual(self.logged, [[sys.executable, script, "--strict", "a b.luau"]])
 
+    def test_no_download_is_the_launchers_own_option(self):
+        seen = []
+        with mock.patch.object(launcher, "find_binary", lambda allow: (seen.append(allow), "sluaint")[1]):
+            with mock.patch.object(launcher.subprocess, "call", lambda command: (self.logged.append(command), 0)[1]):
+                self.assertEqual(launcher.main(["--no-download", "--strict", "a.luau"]), 0)
+                self.assertEqual(launcher.main(["--strict", "a.luau", "--no-download"]), 0)
+                self.assertEqual(launcher.main(["a.luau"]), 0)
+                # after --doc a name is looked up, after -- a path is checked: neither is the option
+                self.assertEqual(launcher.main(["--doc", "--no-download"]), 0)
+                self.assertEqual(launcher.main(["--", "--no-download"]), 0)
+        self.assertEqual(seen, [False, False, True, True, True])
+        self.assertEqual(self.logged, [["sluaint", "--strict", "a.luau"], ["sluaint", "--strict", "a.luau"], ["sluaint", "a.luau"],
+                                       ["sluaint", "--doc", "--no-download"], ["sluaint", "--", "--no-download"]])
+
     def test_no_binary(self):
         os.environ["SLUAINT_NO_DOWNLOAD"] = "1"
         self.assertEqual(launcher.main(["script.luau"]), 2)

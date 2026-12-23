@@ -1,9 +1,9 @@
 #include "reference.h"
 
+#include "definitions.h"
+
 #include <cctype>
 
-extern const unsigned char sluaint_reference[];
-extern const std::size_t sluaint_reference_size;
 
 namespace sluaint
 {
@@ -97,10 +97,16 @@ const Reference& Reference::get()
     static const Reference instance = []
     {
         Reference reference;
-        std::string_view text(reinterpret_cast<const char*>(sluaint_reference), sluaint_reference_size);
-        if (!parseJson(text, reference.document, reference.error))
+        if (!parseJson(definitionReference(), reference.document, reference.error))
         {
-            reference.error = "the embedded reference is not valid JSON: " + reference.error;
+            reference.error = "the reference (slua_doc.json) is not valid JSON: " + reference.error;
+            return reference;
+        }
+        // the layout of the reference this binary was written for: another one would be misread
+        const Json* format = reference.document.get("format");
+        if (!format || format->kind != Json::Kind::Number || int(format->number) != 1)
+        {
+            reference.error = "the reference (slua_doc.json) is not in format 1, the one this sluaint reads: take a sluaint as recent as the definitions";
             return reference;
         }
         reference.functions = reference.document.get("functions");
@@ -110,7 +116,7 @@ const Reference& Reference::get()
         reference.removed = reference.document.get("removed");
         if (!reference.functions || !reference.events || !reference.constants || !reference.types || !reference.removed)
         {
-            reference.error = "the embedded reference lacks a section";
+            reference.error = "the reference (slua_doc.json) lacks a section";
             return reference;
         }
 

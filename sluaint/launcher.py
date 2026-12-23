@@ -12,8 +12,9 @@ launcher's. The binary is looked up in this order:
    SHA256SUMS.txt of the release before it is installed in the cache.
 
 While a binary is cached, the latest release is looked up at most once a day
-and replaces it when it is another one. SLUAINT_NO_DOWNLOAD=1 turns off both
-the download and that look. Standard library only, Python 3.8+.
+and replaces it when it is another one. SLUAINT_NO_DOWNLOAD=1, or the option
+--no-download (the launcher's own, not passed on), turns off both the
+download and that look. Standard library only, Python 3.8+.
 """
 
 import hashlib
@@ -221,7 +222,17 @@ def find_binary(allow_download):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
-    binary = find_binary(not os.environ.get("SLUAINT_NO_DOWNLOAD"))
+    # --no-download is the launcher's own option, like SLUAINT_NO_DOWNLOAD=1: it is not passed on.
+    # After --doc every argument is a name to look up, and after -- a path: left alone there.
+    offline = bool(os.environ.get("SLUAINT_NO_DOWNLOAD"))
+    for index, argument in enumerate(argv):
+        if argument in ("--", "--doc"):
+            break
+        if argument == "--no-download":
+            offline = True
+            del argv[index]
+            break
+    binary = find_binary(not offline)
     if not binary:
         log("no sluaint binary (set SLUAINT_BINARY, or build it: see the README)")
         return EXIT_NO_BINARY
