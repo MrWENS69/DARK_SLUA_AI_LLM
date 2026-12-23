@@ -237,15 +237,16 @@ class PublishPlatformTest(unittest.TestCase):
     """.github/publish-platform.sh: the platforms join a release in any order, at the same time too."""
 
     # Keeps a release in $STORE as GitHub does: --clobber deletes, then adds; a name that is taken
-    # is refused; one call in $FAILS fails.
+    # is refused; a release that is not there takes no file; one call in $FAILS fails. Like the real
+    # gh, it writes the answer of an error on the standard output, --jq or not.
     GH = r"""#!/bin/sh
 echo "$*" >> "$STORE/log"
-if [ -n "$FAILS" ] && [ $(( $(od -An -N2 -tu2 /dev/urandom) % FAILS )) = 0 ]; then echo "HTTP 502" >&2; exit 1; fi
+if [ -n "$FAILS" ] && [ $(( $(od -An -N2 -tu2 /dev/urandom) % FAILS )) = 0 ]; then echo '{"message":"Bad Gateway","status":"502"}'; echo "gh: HTTP 502" >&2; exit 1; fi
 if [ "$1" = api ]; then
   case "$2 $4" in
     */releases?per_page*) cat "$STORE/published" ;;
     */releases/tags/v1.2.3*)
-      if [ ! -d "$STORE/release" ]; then echo "HTTP 404" >&2; exit 1; fi
+      if [ ! -d "$STORE/release" ]; then echo '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
       case "$4" in
         .tag_name) echo v1.2.3 ;;
         .body) cat "$STORE/release/notes" ;;
@@ -260,6 +261,7 @@ case "$1 $2" in
     mkdir -p "$new/files" && cp "$8" "$new/notes" && echo "${10}" > "$new/latest" || exit 1
     mv -T "$new" "$STORE/release" 2>/dev/null || { echo "HTTP 422 already_exists" >&2; exit 1; } ;;
   "release upload")
+    if [ ! -d "$STORE/release" ]; then echo "release not found" >&2; exit 1; fi
     name=$(basename "$4"); cp "$4" "$new"
     rm -f "$STORE/release/files/$name"
     ln "$new" "$STORE/release/files/$name" 2>/dev/null || { echo "HTTP 422 already_exists" >&2; exit 1; } ;;
