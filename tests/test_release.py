@@ -1,6 +1,7 @@
 """The release: the ChangeLog entry of the version, the notes and the package files made from it."""
 
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -179,6 +180,70 @@ class NextReleaseTest(unittest.TestCase):
             self.assertIn("      - %s\n" % path, workflow)
         self.assertIn("sh .github/next-release.sh", workflow)
         self.assertIn('release-notes.sh --sync "${TAG#v}" "$PREVIOUS"', workflow)
+
+
+@unittest.skipUnless(shutil.which("sh") and os.name != "nt", "needs sh, and a PATH that takes a script named gh")
+class RetryReleaseTest(unittest.TestCase):
+    """.github/retry-release.sh: a release that found no machine starts again, a real failure does not."""
+
+    GH = r"""#!/bin/sh
+echo "$*" >> "$GH_ANSWERS/log"
+case "$*" in
+  *" -X POST "*|"api -X POST "*) ;;
+  *"/release.yml/runs?"*) cat "$GH_ANSWERS/runs" ;;
+  *"/jobs?"*) run=$(echo "$2" | sed 's|.*/runs/||; s|/.*||'); cat "$GH_ANSWERS/jobs-$run" ;;
+  *"/annotations "*) job=$(echo "$2" | sed 's|.*/check-runs/||; s|/.*||'); cat "$GH_ANSWERS/why-$job" ;;
+esac
+"""
+    NO_MACHINE = "The job was not acquired by Runner of type hosted even after multiple attempts\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.answers = pathlib.Path(tmp.name)
+        gh = self.answers / "gh"
+        gh.write_bytes(self.GH.encode("utf-8"))
+        gh.chmod(0o755)
+        self.env = dict(os.environ, PATH=tmp.name + os.pathsep + os.environ["PATH"], GH_ANSWERS=tmp.name, GH_REPO="owner/name",
+                        GH_TOKEN="t", SINCE="2026-01-01")
+
+    def answer(self, **files):
+        for name, text in files.items():
+            (self.answers / name.replace("_", "-")).write_text(text, encoding="utf-8")
+
+    def retry(self):
+        done = subprocess.run(["sh", str(ROOT / ".github" / "retry-release.sh")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.env)
+        started = [line for line in (self.answers / "log").read_text(encoding="utf-8").splitlines() if "POST" in line]
+        return done.returncode, done.stdout.decode("utf-8"), started
+
+    def test_nothing_stopped(self):
+        self.answer(runs="")
+        self.assertEqual(self.retry(), (0, "no release stopped since 2026-01-01\n", []))
+
+    def test_a_build_without_a_machine_is_started_again(self):
+        self.answer(runs="11 1\n", jobs_11="5 Build macos-arm64\n6 Build macos-x64\n", why_5=self.NO_MACHINE, why_6=self.NO_MACHINE)
+        code, out, started = self.retry()
+        self.assertEqual((code, out), (0, "release run 11 started again, attempt 2: Build macos-arm64, Build macos-x64\n"))
+        self.assertEqual(started, ["api -X POST repos/owner/name/actions/runs/11/rerun-failed-jobs"])
+
+    def test_a_real_failure_is_left_alone(self):
+        self.answer(runs="11 1\n", jobs_11="5 Build macos-arm64\n6 Build win64\n", why_5=self.NO_MACHINE, why_6="Process completed with exit code 1.\n")
+        code, out, started = self.retry()
+        self.assertEqual((code, started), (0, []))
+        self.assertIn("::warning::release run 11 failed, and not for lack of a machine: Build win64\n", out)
+
+    def test_it_gives_up_before_github_does(self):
+        self.answer(runs="11 45\n", jobs_11="5 Build macos-arm64\n", why_5=self.NO_MACHINE)
+        code, out, started = self.retry()
+        self.assertEqual((code, started), (0, []))
+        self.assertIn("::error::release run 11 found no machine in 45 attempts: Build macos-arm64", out)
+
+    def test_each_stopped_release_is_looked_at(self):
+        self.answer(runs="11 2\n12 1\n", jobs_11="5 Build macos-x64\n", why_5=self.NO_MACHINE, jobs_12="7 publish\n", why_7="refused\n")
+        _, out, started = self.retry()
+        self.assertEqual(len(started), 1)
+        self.assertIn("release run 11 started again, attempt 3", out)
+        self.assertIn("release run 12 failed", out)
 
 
 if __name__ == "__main__":
