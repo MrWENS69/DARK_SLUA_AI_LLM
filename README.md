@@ -185,7 +185,11 @@ AI assistants:
 1. Claude Code: copy `skills/slua-dev/` into `.claude/skills/` of the project
    (or `~/.claude/skills/` for every project). Other assistants: paste
    `skills/slua-dev/SKILL.md` and
-   `skills/slua-dev/references/slua-for-ai.md` into the context.
+   `skills/slua-dev/references/slua-for-ai.md` into the context, and
+   `references/patterns.md` when it writes a whole script: thirteen shapes
+   that work in-world (a dialog menu, a notecard reader, HTTP both ways, link
+   messages, stored state...), each one linted by the tests of this
+   repository.
 2. Every script goes through `sluaint --strict script.luau` before it is
    shown to a human. Zero errors, every warning read.
 3. A new script starts with `--!strict`: without it the type checker does not

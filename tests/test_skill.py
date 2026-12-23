@@ -5,6 +5,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -51,6 +52,29 @@ class BinaryTest(unittest.TestCase):
         out = done.stdout.decode("utf-8")
         self.assertEqual(done.returncode, 0, out)
         self.assertRegex(out, r"^\d+ file\(s\), 0 error\(s\), 0 warning\(s\)\n$")
+
+    def test_every_block_of_the_references_is_clean_under_strict(self):
+        """patterns.md and testing.md promise that their SLua passes the checker: each block is linted."""
+        for name, at_least in (("patterns.md", 12), ("testing.md", 1)):
+            text = (SKILL / "references" / name).read_text(encoding="utf-8")
+            blocks = re.findall(r"^```luau\n(.*?)^```", text, re.S | re.M)
+            self.assertGreaterEqual(len(blocks), at_least, name)
+            for block in blocks:
+                self.assertTrue(block.startswith("--!strict\n"), "%s: a block without --!strict:\n%s" % (name, block[:120]))
+                with tempfile.TemporaryDirectory() as tmp:
+                    script = pathlib.Path(tmp) / "block.luau"
+                    script.write_bytes(block.encode("utf-8"))
+                    done = subprocess.run([BINARY, "--strict", str(script)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+                self.assertEqual(done.returncode, 0, "%s:\n%s\n%s" % (name, block, done.stdout.decode("utf-8")))
+
+    def test_the_runtime_errors_quoted_are_the_ones_of_the_facts(self):
+        """testing.md quotes what the runtime says: the same texts engine/FACTS.json checks against the sources."""
+        facts = (ROOT / "engine" / "FACTS.json").read_text(encoding="utf-8")
+        text = (SKILL / "references" / "testing.md").read_text(encoding="utf-8")
+        for message in ("passed 0 when a 1-based index was expected", "is not a supported event name",
+                        "Event handler defined with ':' syntax; use '.' instead", "DetectedEvent is no longer valid"):
+            self.assertIn("`%s`" % message, text)
+            self.assertIn(message, facts)
 
     def test_templates_ask_for_strict_type_checking(self):
         for template in sorted((SKILL / "templates").glob("*.luau")):
