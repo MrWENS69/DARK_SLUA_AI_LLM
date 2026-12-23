@@ -59,6 +59,7 @@ What a test uses most:
 | what it said, what it printed | `s:chat()[1].text`, `s.printed` |
 | the answer of an `ll` function | `test.stub("GetObjectDesc", "debug")` |
 | a notecard, an HTTP answer | `test.notecard("config", "a = 1")`, `test.respond(test.requests()[1], 200, body)` |
+| what a prim looks like: color, texture, any `PRIM_*` | `test.prim(2).faces[0].color` (faces count from 0), `test.prim(2):get({ PRIM_GLOW, 0 })` |
 | somebody else, another object | `test.avatar("Jane Doe", { pos = ... })`, `test.load("b.luau", { object = test.object({ name = "Lamp" }) })` |
 | no default answer, only what is played or given | `test.strict()` |
 | permissions, attachment | `s:grant()`, `s:attach()`, `s:detach()` |
@@ -67,7 +68,7 @@ What a test uses most:
 Each template of `../templates/` has its tests in `../templates/tests/`:
 start from the one that looks like your script. A passing test says the
 logic is right; it does not replace the in-world plan of section 5: no
-physics, no appearance (color, texture, prim parameters), no land, no lag.
+physics, no land, no lag, and nothing is drawn.
 
 ## 2. Make the type checker see everything
 

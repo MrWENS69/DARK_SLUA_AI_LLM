@@ -236,6 +236,75 @@ def _event(name, prop, lsl_event):
     return entry
 
 
+def _bound(value):
+    """A limit of a rule value: a number, or the text "<0,0,0>" of a vector as a list."""
+    if isinstance(value, str):
+        return [float(part) for part in value.strip().strip("<>").split(",")]
+    return float(value)
+
+
+def _rule_value(source, name):
+    """One value that follows a flag in a rule list: {name, type} with what is known of it."""
+    value = {"name": name, "type": str(source["value-type"])}
+    limits = source.get("range")
+    if limits:
+        value["min"], value["max"] = _bound(limits[0]), _bound(limits[1])
+    # "arg": given when the parameter is read too, like the face; "read": only there when it is read
+    if source.get("access"):
+        value["access"] = str(source["access"])
+    return value
+
+
+def _rule(name, source, enums, lsl_constants):
+    """What follows a flag such as PRIM_COLOR in the lists that take it; None when it is not told."""
+    if source.get("values"):
+        values = [_rule_value(value, str(value["name"])) for value in source["values"]]
+    elif source.get("value-type"):
+        values = [_rule_value(source, "value")]
+    else:
+        return None
+    rule = {"values": values}
+    # the kinds of a parameter whose values depend on the first one: PRIM_TYPE, then PRIM_TYPE_BOX...
+    kind = source.get("enum")
+    if kind and (enums.get(kind) or {}).get("type") == "enum":
+        kinds = sorted(other for other, data in lsl_constants.items() if kind in _groups(data) and data.get("values"))
+        if kinds:
+            rule["kinds"] = kinds
+    return rule
+
+
+def _groups(source):
+    groups = source.get("member-of") or []
+    return [groups] if isinstance(groups, str) else list(groups)
+
+
+def _add_rules(constants, lsl):
+    """The rule lists: which flags each one takes, and the values that follow a flag."""
+    enums = lsl.get("enums") or {}
+    lsl_constants = lsl.get("constants") or {}
+    lists = {name for name, data in enums.items() if data.get("type") in ("param-list", "param-dict")}
+    kinds = set()
+    for name, source in lsl_constants.items():
+        entry = constants.get(name)
+        groups = sorted(lists.intersection(_groups(source)))
+        if entry is None or not groups:
+            continue
+        entry["lists"] = groups
+        rule = _rule(name, source, enums, lsl_constants)
+        if rule:
+            entry["rule"] = rule
+            kinds.update(rule.get("kinds") or [])
+    for name in kinds:
+        constants[name]["rule"] = _rule(name, lsl_constants[name], enums, lsl_constants)
+    # the flags whose values may be "", which clears them
+    for ruleset in (lsl.get("builder-rulesets") or {}).values():
+        prefix = (enums.get(ruleset.get("enum")) or {}).get("prefix") or ""
+        rules = ruleset.get("rules")
+        for name, rule in (rules.items() if isinstance(rules, dict) else ()):
+            if (rule or {}).get("nullable") and (constants.get(prefix + name) or {}).get("rule"):
+                constants[prefix + name]["rule"]["clearable"] = True
+
+
 def build_doc(slua, lsl, links, commit, date):
     """slua_doc.json as a dict, from the three parsed source files."""
     functions, constants, types, events, removed = {}, {}, {}, {}, {}
@@ -292,6 +361,12 @@ def build_doc(slua, lsl, links, commit, date):
                     entry[flag] = True
             if source.get("requires-permission"):
                 entry["requires-permission"] = list(source["requires-permission"])
+            # the parameter (from 0) that is a list of flags, and which flags: to write, or to read
+            for position, arg in enumerate(source.get("arguments") or []):
+                for arg_data in arg.values():
+                    for key, semantics in (("writes", "param-semantics"), ("reads", "param-get-semantics")):
+                        if (arg_data or {}).get(semantics):
+                            entry[key] = [position, str(arg_data[semantics])]
             if name == "ll":
                 # positions (from 0) of the parameters that take a 1-based index in SLua
                 names = [p["name"] for p in func.get("parameters") or []]
@@ -388,6 +463,8 @@ def build_doc(slua, lsl, links, commit, date):
             entry["deprecated"] = _deprecated(deprecated if isinstance(deprecated, dict) else True)
         constants[name] = entry
 
+    _add_rules(constants, lsl)
+
     for required, found in (("ll.Say", functions), ("listen", events), ("PUBLIC_CHANNEL", constants),
                             ("HttpRequestParams", types), ("ll.SetTimerEvent", removed)):
         if required not in found:
@@ -478,6 +555,7 @@ def _measures(doc):
         "types": len(types),
         "functions with an index parameter": sum(1 for entry in functions.values() if entry.get("index-args")),
         "events that carry several detections": sum(1 for entry in events.values() if entry.get("multi")),
+        "flags of a rule list": sum(1 for entry in (doc.get("constants") or {}).values() if entry.get("rule")),
         "option tables": sum(1 for entry in types.values() if str(entry.get("definition") or "").startswith("{")),
     }
 

@@ -96,6 +96,21 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(self.doc["constants"]["NEW_FLAG"], {"type": "number", "value": "32", "tooltip": "Only in the canonical file."})
         self.assertEqual(self.doc["constants"]["NEW_KEY"]["type"], "uuid")
 
+    def test_what_follows_a_flag_in_a_rule_list(self):
+        constants = self.doc["constants"]
+        self.assertEqual(constants["PRIM_COLOR"]["lists"], ["PrimParam", "PrimParamGet"])
+        self.assertEqual(constants["PRIM_COLOR"]["rule"], {"values": [
+            {"name": "face", "type": "integer", "access": "arg"},
+            {"name": "color", "type": "vector", "min": [0, 0, 0], "max": [1, 1, 1]},
+            {"name": "alpha", "type": "float", "min": 0, "max": 1},
+        ]})
+        self.assertEqual(constants["PRIM_NAME"]["rule"], {"values": [{"name": "value", "type": "string"}], "clearable": True})
+        self.assertEqual(constants["PRIM_TYPE"]["rule"]["kinds"], ["PRIM_TYPE_BOX"])
+        self.assertEqual(constants["PRIM_TYPE_BOX"]["rule"], {"values": [{"name": "hollow", "type": "float"}]})
+        self.assertNotIn("rule", constants["PRIM_UNTOLD"], "nothing is invented when the source says nothing")
+        self.assertNotIn("lists", constants["PUBLIC_CHANNEL"])
+        self.assertEqual(self.doc["functions"]["ll.SetPrimitiveParams"]["writes"], [0, "PrimParam"])
+
     def test_private_names_are_left_out(self):
         self.assertNotIn("ll.PointAt", self.doc["functions"])
         self.assertNotIn("REZ_TORQUE", self.doc["constants"])
@@ -150,7 +165,7 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual(os.listdir(tmp), [])
                 code, text = self.run_main("--from-dir", str(FIXTURE), "--out", tmp)
                 self.assertEqual(code, 0)
-                self.assertIn("functions: 9 (+9 -0, 0 changed)", text)
+                self.assertIn("functions: 10 (+10 -0, 0 changed)", text)
                 self.assertEqual(sorted(os.listdir(tmp)), ["VERSION.txt", "secondlife.d.luau", "secondlife_newsolver.d.luau", "slua_doc.json"])
                 with open(os.path.join(tmp, "slua_doc.json"), "rb") as handle:
                     self.assertNotIn(b"\r", handle.read())
@@ -218,6 +233,7 @@ class PlausibleTest(unittest.TestCase):
         self.assertGreater(measures["functions with an index parameter"], 20)
         self.assertGreater(measures["events that carry several detections"], 5)
         self.assertGreater(measures["option tables"], 10)
+        self.assertGreater(measures["flags of a rule list"], 200)
         self.assertEqual(upd.implausible(self.text, self.text), [])
         self.assertEqual(upd.implausible("", self.text), [])
 
@@ -230,7 +246,7 @@ class PlausibleTest(unittest.TestCase):
 
     def test_a_section_that_shrinks_is_refused(self):
         def edit(doc):
-            for name in list(doc["constants"])[:300]:
+            for name in [name for name, entry in doc["constants"].items() if "rule" not in entry][:300]:
                 del doc["constants"][name]
         self.assertEqual(len(self.changed(edit)), 1)
         self.assertIn("constants: ", self.changed(edit)[0])
@@ -242,6 +258,9 @@ class PlausibleTest(unittest.TestCase):
         def no_multi(doc):
             for entry in doc["events"].values():
                 entry.pop("multi", None)
+        def no_rules(doc):
+            for entry in doc["constants"].values():
+                entry.pop("rule", None)
         def no_options(doc):
             for entry in doc["types"].values():
                 if "definition" in entry:
@@ -249,6 +268,7 @@ class PlausibleTest(unittest.TestCase):
         self.assertIn("functions with an index parameter: 0", self.changed(no_index)[0])
         self.assertIn("events that carry several detections: 0", self.changed(no_multi)[0])
         self.assertIn("option tables: 0", self.changed(no_options)[0])
+        self.assertIn("flags of a rule list: 0", self.changed(no_rules)[0])
 
     def test_the_command_refuses_and_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -411,8 +411,9 @@ write(settings)
 
 An LSL script keeps records as a flat list read three items at a time. In
 SLua a record is a table with named fields, a collection is an array of
-them, and a lookup is a table indexed by a key. Index by `tostring(id)`: two
-uuid values that are equal are still two different table keys.
+them, and a lookup is a table indexed by a key. Index by the `uuid` or by
+`tostring(id)`, but the same everywhere: two equal `uuid` values are one table
+key, while a `uuid` and its text are two different ones.
 
 ```luau
 --!strict

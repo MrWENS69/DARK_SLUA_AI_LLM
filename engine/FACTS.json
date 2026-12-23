@@ -23,6 +23,26 @@
       ]
     },
     {
+      "id": "equal-uuids-are-one-object",
+      "used-by": ["skills/slua-dev/references/patterns.md: tables indexed by a uuid"],
+      "statement": "A uuid is interned: two equal ones are the same object, so the same key of a table. A string is another key.",
+      "file": "VM/src/llsl.cpp",
+      "contains": [
+        "// Okay, we're able to use an interned UUID,",
+        "typ = lua_getref(L, runtime_state->uuidCompressedWeakTab);"
+      ]
+    },
+    {
+      "id": "compat-booleans-are-integers",
+      "used-by": ["src/bridge.cpp: the booleans in a list"],
+      "statement": "What answers yes or no gives a boolean in ll and an integer in llcompat.",
+      "file": "VM/src/llsl.cpp",
+      "contains": [
+        "void luaSL_pushboollike(lua_State *L, int val)",
+        "luaSL_pushnativeinteger(L, val);"
+      ]
+    },
+    {
       "id": "uuid-istruthy",
       "used-by": ["W4004", "skills/slua-dev/references/slua-for-ai.md"],
       "statement": "A uuid has an istruthy property, false for NULL_KEY.",

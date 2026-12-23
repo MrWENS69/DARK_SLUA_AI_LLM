@@ -21,6 +21,47 @@ constants:
     tooltip: Only in the canonical file.
     type: integer
     value: 0x20
+  PRIM_COLOR:
+    member-of: [PrimParam, PrimParamGet]
+    tooltip: The color of a face.
+    type: integer
+    value: 18
+    values:
+      - name: face
+        value-type: integer
+        access: arg
+      - name: color
+        value-type: vector
+        range: ['<0,0,0>', '<1,1,1>']
+      - name: alpha
+        value-type: float
+        range: [0, 1]
+  PRIM_NAME:
+    member-of: [PrimParam, PrimParamGet]
+    tooltip: The name.
+    type: integer
+    value: 27
+    value-type: string
+  PRIM_TYPE:
+    member-of: [PrimParam]
+    tooltip: The shape.
+    type: integer
+    value: 9
+    value-type: integer
+    enum: PrimType
+  PRIM_TYPE_BOX:
+    member-of: PrimType
+    tooltip: A box.
+    type: integer
+    value: 0
+    values:
+      - name: hollow
+        value-type: float
+  PRIM_UNTOLD:
+    member-of: [PrimParam]
+    tooltip: Nothing says what follows it.
+    type: integer
+    value: 99
   NEW_KEY:
     tooltip: A key constant.
     type: string
@@ -58,7 +99,34 @@ events:
     arguments: []
     slua-removed: true
     tooltip: Triggered on entering a state.
+enums:
+  PrimParam:
+    type: param-list
+    prefix: PRIM_
+  PrimParamGet:
+    type: param-list
+    prefix: PRIM_
+  PrimType:
+    type: enum
+    prefix: PRIM_TYPE_
+builder-rulesets:
+  prim-params:
+    type: builder
+    enum: PrimParam
+    rules:
+      NAME:
+        nullable: true
 functions:
+  llSetPrimitiveParams:
+    arguments:
+    - rules:
+        tooltip: Rules.
+        type: list
+        param-semantics: PrimParam
+    energy: 10.0
+    return: void
+    sleep: 0.2
+    tooltip: Sets the look.
   llSay:
     arguments:
     - channel:

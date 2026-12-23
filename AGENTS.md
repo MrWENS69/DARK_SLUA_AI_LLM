@@ -28,6 +28,7 @@ private project.
 | `src/bridge.cpp`, `hashes.cpp` | What passes between a script and the library that answers it: the indexes of `ll` and of `llcompat`, "not found", tables with named fields, the clock of `os`; the hashes of `ll.ComputeHash` and `ll.HMAC`. |
 | `runner/computed.luau` | The `ll` functions that only compute a result and that the SLua machine leaves to the simulator: strings, lists, JSON, base64, vectors. Embedded in the binary. |
 | `runner/world.luau` | The model of the world that answers the `ll` functions which act on something or read it: objects, avatars, chat, dialogs, sensors, link messages, inventory, HTTP, permissions, linkset data, clocks, with the limits of the simulator. Embedded in the binary. |
+| `runner/prims.luau` | The prims of these objects: place, look, faces, every `PRIM_*` parameter, and the `ll` functions that write and read them, on one state. What follows each flag comes from the definitions (`host.rules`). Embedded in the binary. |
 | `runner/sluatest.luau` | The library of the tests, embedded in the binary: the life of the scripts, the events a test sends, the checks. Every public function is documented in `wiki/Testing-scripts.md`, which a test checks. |
 | `src/report.cpp` | Text and JSON reports, the assertion markers of `-A`. |
 | `sluaint/` | The Python launcher (`launcher.py`) and the version (`_version.py`, read by CMake and by `pyproject.toml`). Standard library only. |
@@ -146,6 +147,10 @@ never re-implemented; what a simulator would answer is in
   definitions. When Linden Lab's
   definitions say a function answers `true` or `false`, the library must
   answer a boolean, never 0 or 1: 0 is true in Lua.
+- What a prim looks like goes in `runner/prims.luau`, with a test in
+  `tests/runner/prims.test.luau`. The values that follow a `PRIM_*` flag are
+  never written there: they come from the definitions, so a new flag is
+  written and read back the day Linden Lab adds it.
 - A function that only computes goes in `runner/computed.luau`, counts from 1
   and answers 0 for "not found": `src/bridge.cpp` gives `ll` and `llcompat`
   each their convention. When its result cannot be known, it is left out: the

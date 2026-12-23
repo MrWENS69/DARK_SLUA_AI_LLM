@@ -141,8 +141,8 @@ end
 function act.ask()
     ll.RequestPermissions(ll.GetOwner(), PERMISSION_TAKE_CONTROLS)
 end
-function act.color()
-    print(ll.GetColor(1))
+function act.wind()
+    print(ll.Wind(ZERO_VECTOR))
 end
 function act.die()
     ll.Die()
