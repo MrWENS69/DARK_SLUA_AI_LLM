@@ -51,6 +51,12 @@ can rely on them. `sluaint --codes --json` lists them all.
 
 ## What a linter cannot tell
 
-`sluaint` reads a script; it does not run it. A script that passes still has
-to be tried in-world: permissions, the timing of events, what another object
-answers. The skill asks the assistant to say what to test.
+A clean report says the script is valid SLua, not that it does what was
+asked. For that, `sluaint --test` runs it in Linden Lab's SLua virtual
+machine, the `ll` functions simulated, under tests the assistant writes: see
+[Testing scripts](Testing-scripts). The skill tells the assistant to write
+them, and every template comes with its own.
+
+What is left has to be tried in-world: the permission dialogs, physics, what
+another object answers, lag. The skill asks the assistant to say what to
+test there.
