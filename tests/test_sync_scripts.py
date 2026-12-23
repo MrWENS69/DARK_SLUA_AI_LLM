@@ -278,7 +278,7 @@ class SyncAutomergeTest(Repository, unittest.TestCase):
         self.assertIn("merged #9", out)
         self.assertTrue([call for call in calls if call.startswith("[workflow] pr review 9 --approve ")])
         self.assertIn("[workflow] pr merge 9 --rebase", calls)
-        for workflow in ("release.yml", "ci.yml", "macos.yml", "wiki.yml", "prune-branches.yml"):
+        for workflow in ("release.yml", "ci.yml", "wiki.yml", "prune-branches.yml"):
             self.assertIn("[workflow] workflow run %s --ref main" % workflow, calls)
 
     def test_a_pull_request_opened_by_a_person_is_never_merged(self):

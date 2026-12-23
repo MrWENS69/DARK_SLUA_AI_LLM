@@ -1,29 +1,15 @@
 name: macOS
 
 # The macOS build and tests, apart from CI: GitHub's macOS runners are often
-# unavailable for hours, and a job that waits or is cancelled for lack of a
-# machine says nothing about the code. This run does: on every push to main,
-# once a week, and on demand for a branch. The release workflow builds and
-# tests both macOS binaries on its own before it publishes them.
+# unavailable for hours. Started by every push to main, this workflow was
+# cancelled by the next push before it found a machine, nearly every time. So
+# it runs once a night, on what main is then, and on demand for a branch. The
+# release workflow builds and tests both macOS binaries on its own before it
+# publishes them.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "runner/**"
-      - "examples/**"
-      - "cmake/**"
-      - "CMakeLists.txt"
-      - "engine/**"
-      - "definitions/**"
-      - "tests/**"
-      - "tools/**"
-      - "sluaint/**"
-      - "skills/**"
-      - ".github/workflows/macos.yml"
   schedule:
-    - cron: "41 3 * * 1"
+    - cron: "41 3 * * *"
   workflow_dispatch:
 
 permissions:
