@@ -16,9 +16,9 @@
 #include <utility>
 #include <vector>
 
-// The harness hands the arguments of an ll function to the function the test library defined,
-// and its result back. Four things a script relies on are lost on the way, and are put back
-// here, by a function placed in front of the one of the harness:
+// The harness hands the arguments of an ll function to the override the test library gave
+// the script, and its result back. Four things a script relies on are lost on the way, and
+// are put back here, by a function placed in front of the one of the harness:
 //
 //   indexes       ll counts from 1 and refuses 0, llcompat counts from 0 as LSL does. The
 //                 library always counts from 1. Which parameters are indexes is what the

@@ -560,7 +560,6 @@ FileResult runFile(const std::string& path, const std::string& source, const std
     options.callbacks.clockProvider = scriptClock;
     options.callbacks.performanceClockProvider = scriptClock; // os.clock
     options.callbacks.populateEnvironment = prepareScripts;
-    options.callbacks.interruptInstallPolicy = InterruptInstallPolicy::Resident; // no thread, no signal
     options.assetProvider = provideAsset;
     options.assetContext = &assets;
 

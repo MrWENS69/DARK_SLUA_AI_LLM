@@ -203,22 +203,23 @@
     {
       "id": "harness-manager-api",
       "used-by": ["src/runner.cpp", "runner/sluatest.luau"],
-      "statement": "The harness of the SLua sources gives a manager script an object with spawn, define, step, run_for, run_until_idle and time, and each script a handle with post, sleep, fault, used_memory, reset, remove and stats.",
+      "statement": "The harness of the SLua sources gives a manager script an object with spawn, step, run_for, run_until_idle and time, and each script a handle with post, sleep, fault, used_memory, reset, remove and stats. spawn takes an overrides table of ll functions, keyed by the name without its ll prefix.",
       "file": "Executor/include/Luau/Harness.h",
       "contains": [
         "static int harness_spawn(lua_State* L);",
-        "static int harness_define(lua_State* L);",
         "static int harness_run_until_idle(lua_State* L);",
         "static int script_post(lua_State* L);",
         "static int script_reset(lua_State* L);",
         "static int script_used_memory(lua_State* L);",
+        "bool pushOverride(const HarnessScript& script, const SLFunctionSignature& signature);",
+        "int mOverridesRef = LUA_NOREF;",
         "using HarnessAssetProvider = bool (*)(void* ctx, const char* name, std::string& asset, std::string& error);"
       ]
     },
     {
       "id": "harness-status-and-faults",
       "used-by": ["runner/sluatest.luau"],
-      "statement": "A script handle reads as faulted, sleeping, running or idle; a fault has a kind, runtime or out_of_memory among them; ll.Die ends a script with the fault text 'script died'; an ll function nobody defined raises 'is not implemented in this harness'.",
+      "statement": "A script handle reads as faulted, sleeping, running or idle; a fault has a kind, runtime or out_of_memory among them; ll.Die ends a script with the fault text 'script died'; an ll function nobody overrode raises 'is not implemented in this harness'.",
       "file": "Executor/src/Harness.cpp",
       "contains": [
         "return \"faulted\";",
@@ -227,7 +228,7 @@
         "return \"runtime\";",
         "return \"out_of_memory\";",
         "script->setFault(FaultKind::Runtime, \"script died\");",
-        "luaL_error(L, \"ll.%s is not implemented in this harness\", short_name);",
+        "luaL_error(L, \"ll.%s is not implemented in this harness\", lua_tostring(L, lua_upvalueindex(1)));",
         "static const char* const type_names[] = {\"output\", \"fault\", \"log\"};"
       ]
     },
@@ -250,7 +251,7 @@
       "file": "Executor/src/Harness.cpp",
       "contains": [
         "const LLTable tables[] = {{\"ll\", is_lsl}, {\"llcompat\", true}};",
-        "lua_pushcclosure(L, defined ? ll_trampoline : ll_detected, short_name, 2);",
+        "lua_pushcclosure(L, ll_stub, short_name, 3);",
         "mHostPopulate(environment, L);"
       ]
     },

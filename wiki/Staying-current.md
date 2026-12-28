@@ -34,7 +34,7 @@ binary you downloaded yourself, take the new one from the
 ```
 $ sluaint -V
 sluaint 0.4.2
-engine: secondlife/slua 4dcf1edddc97901f5abc67683461d96fca81eced (Luau 0.751)
+engine: secondlife/slua 09189724ce3de9cd6aa88581d0ca6af45e89383e (Luau 0.751)
 definitions: secondlife/lsl-definitions 680dd394246e35e014c55ead55dc192022c837d9
 ```
 
