@@ -235,10 +235,11 @@ end)
 | Random numbers | drawn, and the same at every run |
 
 A function that only computes a result gives the right one. Part of them is
-the real code of the machine; the others (`ll.SubStringIndex`, `ll.ListSort`,
-`ll.ParseString2List`, the JSON, base64 and hash functions...) are computed by
-the library, and a few that nobody describes well enough
-(`ll.XorBase64Strings`) fail with their name until the test gives the answer.
+the real code of the machine (`ll.GetSubString`, `ll.ListFindList`,
+`ll.ParseString2List`, `ll.VecDist`...); the others (`ll.SubStringIndex`,
+`ll.ListSort`, the JSON, base64 and hash functions...) are computed by the
+library, and a few that nobody describes well enough (`ll.XorBase64Strings`)
+fail with their name until the test gives the answer.
 The order of `ll.ListSort` on a list that mixes types is a best guess.
 
 Every other function is recorded and answers a default of its type, `0`, `""`,
