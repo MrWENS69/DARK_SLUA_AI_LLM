@@ -127,6 +127,7 @@ add_executable(sluaint
     src/modules.cpp
     src/bridge.cpp
     src/hashes.cpp
+    src/harness/Harness.cpp
     src/runner.cpp
     src/util.cpp
     "${generated}/sluaint_definitions.cpp"

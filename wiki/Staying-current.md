@@ -45,6 +45,9 @@ definitions: secondlife/lsl-definitions 680dd394246e35e014c55ead55dc192022c837d9
   refused...) records the file and the lines of Linden Lab's sources that say
   so. An update that changes one of them fails, with the name of the rule to
   review, and is never merged by itself.
+- **What is not the language does not get in the way.** The test bench of the
+  SLua sources, which `sluaint --test` runs scripts on, is rewritten often:
+  `sluaint` keeps the copy it was tested with, and the rest moves without it.
 - **A gutted update is refused.** If the new definitions hold much less than
   the current ones, the format changed: nothing is written until a person
   reads it.

@@ -14,7 +14,9 @@ Every `sluaint` binary is built from, and statically links, Linden Lab's
 virtual machine, and the executor and test harness `sluaint --test` runs
 scripts in), with the LSL front end Tailslide that the compiler library
 carries. `src/bytecode.cpp` reuses the algorithm of
-`BytecodeBuilder::calcLinesSpan` from the same sources. The license of that
+`BytecodeBuilder::calcLinesSpan` from the same sources, and `src/harness/` is a
+copy of `Executor/src/Harness.cpp` and `Executor/include/Luau/Harness.h`, put in
+a namespace of its own. The license of that
 repository:
 
 ```

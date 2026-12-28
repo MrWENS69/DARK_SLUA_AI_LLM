@@ -30,6 +30,8 @@ import tarfile
 import tempfile
 import urllib.request
 
+import update_harness
+
 REPO = "secondlife/slua"
 GIT_URL = "https://github.com/%s" % REPO
 HISTORY_DEPTH = 300       # commits read to find the Luau version and what changed since the previous pin
@@ -179,8 +181,8 @@ def archive_reader(archive):
                 cache[path] = tar.extractfile(member).read().decode("utf-8", "replace") if member else None
             return cache[path]
 
-        for fact in load_facts():
-            load(fact["file"])
+        for path in [fact["file"] for fact in load_facts()] + list(update_harness.FILES.values()):
+            load(path)
     return lambda path: cache.get(path)
 
 
@@ -209,7 +211,8 @@ def main(argv=None):
     old = read_pin()
     commit, date, luau, archive, subjects = resolve(args.ref, old)
     moved = commit != old.get("Commit")
-    failed = check_facts(archive_reader(archive))
+    read = archive_reader(archive)
+    failed = check_facts(read)
     summary = {
         "old": old.get("Commit", ""), "new": commit, "date": date, "luau": luau, "old_luau": old.get("Luau", ""),
         "moved": moved, "commits": subjects, "facts_changed": [fact["id"] for fact, _why in failed],
@@ -226,6 +229,8 @@ def main(argv=None):
             print("  " + subject[:160])
     for line in report_facts(failed):
         print(line)
+    if moved and update_harness.differs(read):
+        print("note: the harness of these sources is not the one kept in src/harness; nothing depends on it (tools/update_harness.py)")
     if not failed:
         print("%d facts hold" % len(load_facts()))
     if args.check:

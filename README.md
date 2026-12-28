@@ -509,7 +509,7 @@ or for the engine, a release is published by itself as the next patch version
 has to reinstall anything. What `sluaint` itself brings comes in the same
 series of versions, described in the [`ChangeLog`](ChangeLog).
 
-Three things keep this safe:
+Four things keep this safe:
 
 - **The facts behind the rules are checked.** Every fact a rule states about
   the runtime (0 as an index is an error, an unknown event name is refused...)
@@ -517,6 +517,10 @@ Three things keep this safe:
   and the lines that say so, and the tests check them against the pinned
   sources: an engine update that changes one fails with the name of the rule
   to review, and is never merged by itself.
+- **What is not the language does not get in the way.** `sluaint --test` runs
+  scripts on the test bench of the SLua sources, which Linden Lab rewrites
+  often. [`src/harness/`](src/harness) is the copy it was tested with: the
+  compiler, the virtual machine and the library move, the bench stays.
 - **A gutted refresh is refused.** `update_definitions.py` writes nothing when
   the new definitions hold much less than the current ones (a tenth of the
   functions gone, no index parameter left...): that is a change of format,
