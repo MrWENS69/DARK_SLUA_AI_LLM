@@ -289,10 +289,6 @@ local function matches(list, wanted, from)
     return true
 end
 
-function computed.ListFindList(list, wanted)
-    return computed.ListFindListNext(list, wanted, 1)
-end
-
 -- The instance counts from 1, and from the last one when it is negative.
 function computed.ListFindListNext(list, wanted, instance)
     if #wanted == 0 then
@@ -492,48 +488,6 @@ function computed.CSV2List(text)
     return out
 end
 
-local function split(text, separators, spacers, keepEmpty)
-    local out, from, index = {}, 1, 1
-    local function add(piece)
-        if keepEmpty or piece ~= "" then
-            table.insert(out, piece)
-        end
-    end
-    local function at(marks)
-        for position = 1, math.min(#marks, 8) do -- eight of each at most
-            local mark = tostring(marks[position])
-            if mark ~= "" and string.sub(text, index, index + #mark - 1) == mark then
-                return mark
-            end
-        end
-        return nil
-    end
-    while index <= #text do
-        local separator = at(separators)
-        local mark = separator or at(spacers)
-        if mark then
-            add(string.sub(text, from, index - 1))
-            if not separator then
-                add(mark)
-            end
-            index += #mark
-            from = index
-        else
-            index += 1
-        end
-    end
-    add(string.sub(text, from))
-    return out
-end
-
-function computed.ParseString2List(text, separators, spacers)
-    return split(text, separators, spacers, false)
-end
-
-function computed.ParseStringKeepNulls(text, separators, spacers)
-    return split(text, separators, spacers, true)
-end
-
 -- --- numbers, vectors, rotations --------------------------------------------------------------
 
 function computed.Round(value)
@@ -563,18 +517,6 @@ end
 
 function computed.Frand(magnitude)
     return math.random() * magnitude
-end
-
-function computed.VecMag(value)
-    return vector.magnitude(value)
-end
-
-function computed.VecDist(a, b)
-    return vector.magnitude(a - b)
-end
-
-function computed.VecNorm(value)
-    return if vector.magnitude(value) == 0 then value else vector.normalize(value)
 end
 
 function computed.Rot2Fwd(rotation)
