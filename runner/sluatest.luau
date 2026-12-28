@@ -32,6 +32,8 @@ local byHandle = {}
 local stubs = {}
 local calls = {}
 local strict = false -- see test.strict
+-- Filled below, once the functions to play are known. The harness clones it at spawn.
+local OVERRIDES = {}
 
 -- An error of the test: it names the line of the test file that led to it, not a line of
 -- this library.
@@ -234,7 +236,7 @@ end
 function test.load(path, options)
     options = options or {}
     local name = options.name or (string.match(path, "([^/\\]+)$") or path)
-    local ok, handle = pcall(sim.spawn, sim, path, { name = name, memory_limit = options.memory_limit })
+    local ok, handle = pcall(sim.spawn, sim, path, { name = name, memory_limit = options.memory_limit, overrides = OVERRIDES })
     if not ok then
         fail(tostring(handle))
     end
@@ -489,9 +491,9 @@ for name, returns in RETURNS do
     if world.functions[name] or not own then -- what the world answers is always asked here
         PLAYED[name] = true
         host.played(name)
-        sim:define(name, function(handle, ...)
+        OVERRIDES[name] = function(handle, ...)
             return dispatch(name, returns, handle, ...)
-        end)
+        end
     end
 end
 
