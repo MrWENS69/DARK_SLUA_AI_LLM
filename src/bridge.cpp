@@ -1,12 +1,12 @@
 #include "bridge.h"
 
+#include "harness/Harness.h"
 #include "reference.h"
 
 #include "lua.h"
 #include "lualib.h"
 #include "llsl.h"
 
-#include "Luau/Harness.h"
 #include "Luau/LSLBuiltins.h"
 
 #include <cmath>
@@ -39,7 +39,7 @@ double virtualClock = 0.0;
 namespace
 {
 
-using Luau::Executor::HarnessValue;
+using Luau::Executor::Kept::HarnessValue;
 
 // A value copied out of the machine of a script: what HarnessValue holds, or a table with
 // named fields, which may hold others.

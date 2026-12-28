@@ -1,6 +1,7 @@
 #include "runner.h"
 
 #include "bridge.h"
+#include "harness/Harness.h"
 #include "hashes.h"
 #include "modules.h"
 #include "reference.h"
@@ -13,7 +14,6 @@
 
 #include "Luau/Common.h"
 #include "Luau/Compiler.h"
-#include "Luau/Harness.h"
 #include "Luau/LSLBuiltins.h"
 #include "Luau/ParseResult.h"
 
@@ -41,6 +41,7 @@ namespace
 {
 
 using namespace Luau::Executor;
+using namespace Luau::Executor::Kept; // src/harness: the copy, not the harness of the pinned sources
 
 // Where the virtual clock starts: any time but 0, at which a timer would look unset.
 constexpr double kStart = 1000.0;
