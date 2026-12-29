@@ -83,42 +83,82 @@ Everything else is in the
 For classic LSL, see
 [DARK_LSL_AI_LLM](https://github.com/MrWENS69/DARK_LSL_AI_LLM).
 
-## Special thanks
+## Credits
 
 `sluaint` is by Wens Darkheart, written with AI coding assistants. It depends on
-two projects, both from Linden Lab: SLua and lsl-definitions. Thanks to:
+two projects, both from Linden Lab:
+[SLua](https://github.com/secondlife/slua) and
+[lsl-definitions](https://github.com/secondlife/lsl-definitions).
+
+## Special thanks
+
+**SLua and its documentation**
 
 - **Harold Cindy** and the SLua team at Linden Lab, for
-  [SLua](https://github.com/secondlife/slua) and
-  [its guide](https://github.com/secondlife/create)
-- **Tapple Gao**, **Suzanna Linn**, **Rider Linden**, **WolfGang**,
-  **Martin "Nexii" Pitt**, **gwigz** and
-  [the others](https://github.com/secondlife/lsl-definitions/graphs/contributors)
-  who write [lsl-definitions](https://github.com/secondlife/lsl-definitions),
-  the description of every function
-- **Suzanna Linn**, for [the SLua guide](https://suzanna-linn.github.io/slua/),
-  which describes the memory trap that `W4001` finds
-- **Janet Rossini**, for [the articles](https://janetrossini.github.io/) that
-  gave the idea of `E1108` and of testing scripts split in several files
-- the authors of the **Second Life Wiki**, for the notes that `--doc --notes`
-  shows
-- the authors of **Luau**, of **Lua** and of **lslint**
+  [SLua](https://github.com/secondlife/slua). The compiler, the type checker and
+  the virtual machine in `sluaint` are theirs.
+- **Suzanna Linn**, for [the SLua guide](https://suzanna-linn.github.io/slua/).
+  Its page on [line numbers](https://suzanna-linn.github.io/slua/linenumbers)
+  describes the memory trap that `W4001` finds.
+- The people who write
+  [lsl-definitions](https://github.com/secondlife/lsl-definitions):
+  [**Tapple Gao**](https://github.com/tapple),
+  [**Suzanna Linn**](https://github.com/Suzanna-Linn), **Rider Linden**,
+  **Harold Cindy**, [**WolfGang**](https://github.com/WolfGangS),
+  [**Martin "Nexii" Pitt**](https://github.com/Martin-Pitt),
+  [**gwigz**](https://github.com/gwigz) and
+  [the others](https://github.com/secondlife/lsl-definitions/graphs/contributors).
+  What `sluaint` knows about each function comes from them.
+- Linden Lab, for [its SLua guide](https://create.secondlife.com/script/learn-lua/)
+  ([source](https://github.com/secondlife/create)) and for the
+  [Visual Studio Code extension](https://github.com/secondlife/sl-vscode-plugin).
+  `sluaint` puts a script and its `require` modules together the way it does.
+- The authors of the
+  [Second Life Wiki](https://wiki.secondlife.com/wiki/LSL_Portal), for the notes
+  that `sluaint --doc --notes` shows.
 
-The linter is also run on published scripts, to check that it reports real
-mistakes and nothing else. It does not need them to work. Some are quoted by
-`--doc --examples`. Thanks to their authors: **Suzanna Linn**
-([the examples of the guide](https://github.com/Suzanna-Linn/slua)),
-**Martin "Nexii" Pitt**
-([NexiiText5](https://github.com/Martin-Pitt/NexiiText5)), **Liam Hoffen**
-([slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim)),
-**A-Salyx**
-([notecard reader](https://github.com/A-Salyx/SLua-Read-Notecard-Sync-Prototype)),
-**beachsoft02**
-([notecard reader](https://github.com/beachsoft02/read_from_notebook_slua)) and
-**Five** ([rezless](https://github.com/i-doll/rezless)).
+**Ideas**
 
-The full list, with what is used from each, is in
-[Sources](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki/Sources).
+- **Janet Rossini**, for [the articles](https://janetrossini.github.io/) on
+  programming in SLua. They gave the idea of `E1108`, and of testing scripts split
+  in several files.
+- The authors of `lslint`, the linter for LSL: [**pclewis**](https://github.com/pclewis/lslint),
+  then [**Makopo**](https://github.com/Makopo/lslint) and its contributors.
+  `sluaint` follows its model.
+
+**The scripts it is tested on**
+
+The linter is run on published scripts, to check that it reports real mistakes and
+nothing else. It does not need them to work. `sluaint --doc --examples` quotes some
+of them, with the name of the author.
+
+- **Suzanna Linn**, for
+  [the examples of the SLua guide](https://github.com/Suzanna-Linn/slua)
+- **Martin "Nexii" Pitt**, for
+  [NexiiText5](https://github.com/Martin-Pitt/NexiiText5), which writes text on
+  prims
+- **Liam Hoffen**, for
+  [slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim), text on mesh
+  prims
+- **A-Salyx**, for
+  [a notecard reader](https://github.com/A-Salyx/SLua-Read-Notecard-Sync-Prototype)
+- **beachsoft02**, for
+  [another notecard reader](https://github.com/beachsoft02/read_from_notebook_slua)
+- **Five**, for [rezless](https://github.com/i-doll/rezless), a test framework for
+  Second Life scripts
+
+**What SLua itself is made of**
+
+- [Luau](https://github.com/luau-lang/luau), by Roblox and its contributors, and
+  [Lua](https://www.lua.org), by the team at PUC-Rio
+- [Lua CJSON](https://github.com/mpx/lua-cjson), by **Mark Pulford**;
+  [Eris](https://github.com/fnuecke/eris), by **Florian Nuecke**; the
+  [Apache Portable Runtime](https://apr.apache.org); and
+  [Mono](https://github.com/mono/mono)
+
+[Sources](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki/Sources) says what is
+used from each. Is somebody missing?
+[Open an issue](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/issues).
 
 ## License
 

@@ -116,9 +116,11 @@ makes a missing binary a failure instead of a skip.
 
 ## Documentation
 
-- `README.md` is short: what `sluaint` is, one example, how to install it, who
-  to thank. A test refuses more than 150 lines. Everything else goes in one page
-  of `wiki/`, and in one only: what is written twice ends up different.
+- `README.md` is short: what `sluaint` is, one example, how to install it. A
+  test refuses more than 100 lines, the credits and the thanks aside: these name
+  each person, with a link and what is owed to them, and are never cut to save
+  room. Everything else goes in one page of `wiki/`, and in one only: what is
+  written twice ends up different.
 - Write short, plain sentences. Say what happens and what to do about it. No
   slogans, no praise, and no project named that `sluaint` does not use.
 
