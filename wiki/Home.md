@@ -33,6 +33,15 @@ door.luau:9:13: error: [E1106] 'touch_strat' is not an SLua event; did you mean 
 7. [Staying current](Staying-current): how `sluaint` follows SLua while it is in beta.
 8. [Contributing](Contributing): reporting a wrong diagnostic, adding a rule.
 
+## Who it owes
+
+`sluaint` is built from the open sources of Linden Lab's SLua, and tested on the
+scripts of Suzanna Linn's guide and of other scripters. The
+[special thanks](https://github.com/MrWENS69/DARK_SLUA_AI_LLM#special-thanks)
+name them, and
+[`NOTICE.md`](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/blob/main/NOTICE.md)
+says what is used and under which license.
+
 The source, the issues and the releases are in the
 [repository](https://github.com/MrWENS69/DARK_SLUA_AI_LLM). Classic LSL has
 its own checker in the sibling project
