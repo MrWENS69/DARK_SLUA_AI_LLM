@@ -1,3 +1,18 @@
+0.4.4: 2026-12-29
+	- the archives say everything they hold: NOTICE.md now names the GNU C Library
+	  (LGPL) and libstdc++ inside the Linux binaries, the Visual C++ runtime inside
+	  the Windows one, and the code of Mono inside the SLua machine. The Linux
+	  archives ship the text of the LGPL and LIBRARIES.txt, which names the exact
+	  packages
+	- the README thanks by name the people whose scripts, guides and ideas are in
+	  sluaint
+	- sluaint --test runs on a copy of Linden Lab's test bench, src/harness, so that
+	  an update of SLua no longer waits for it. The compiler and the virtual machine
+	  still follow Linden Lab
+	- since 0.4.3, the SLua machine computes ll.ListFindList, ll.VecMag, ll.VecNorm,
+	  ll.VecDist, ll.ParseString2List and ll.ParseStringKeepNulls itself: test.stub
+	  cannot replace them any more
+
 0.4.2: 2026-12-23
 	- new warning W4008: a list of flags and values that does not follow Linden
 	  Lab's definitions. A value is missing ({ PRIM_COLOR, 0, color } lacks its
