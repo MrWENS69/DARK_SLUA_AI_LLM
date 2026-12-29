@@ -20,8 +20,10 @@ of Mono, and writes numbers with the Schubfach algorithm of Raffaello Giulietti.
 
 ## In the tests
 
-More than 200 published scripts are checked at every change. `--doc --examples`
-shows excerpts of them, with the author and the license.
+The linter is run on more than 200 published scripts at every change, to check
+that it reports real mistakes and nothing else. They are test data: `sluaint`
+does not depend on them. `--doc --examples` quotes some lines of them, with the
+author and the license.
 
 | Source | What it is |
 | --- | --- |

@@ -85,32 +85,37 @@ For classic LSL, see
 
 ## Special thanks
 
-`sluaint` is by Wens Darkheart, written with AI coding assistants. It uses the
-work of:
+`sluaint` is by Wens Darkheart, written with AI coding assistants. It depends on
+two projects, both from Linden Lab: SLua and lsl-definitions. Thanks to:
 
-- **Harold Cindy** and the SLua team at Linden Lab:
+- **Harold Cindy** and the SLua team at Linden Lab, for
   [SLua](https://github.com/secondlife/slua) and
   [its guide](https://github.com/secondlife/create)
 - **Tapple Gao**, **Suzanna Linn**, **Rider Linden**, **WolfGang**,
   **Martin "Nexii" Pitt**, **gwigz** and
   [the others](https://github.com/secondlife/lsl-definitions/graphs/contributors)
-  who write [lsl-definitions](https://github.com/secondlife/lsl-definitions):
+  who write [lsl-definitions](https://github.com/secondlife/lsl-definitions),
   the description of every function
-- **Suzanna Linn**: [the SLua guide](https://suzanna-linn.github.io/slua/), its
-  [example scripts](https://github.com/Suzanna-Linn/slua), and the memory trap
-  that `W4001` finds
-- **Janet Rossini**: [the articles](https://janetrossini.github.io/) that gave
-  the idea of `E1108` and of testing scripts split in several files
-- the scripts used in the tests, by **Martin "Nexii" Pitt**
-  ([NexiiText5](https://github.com/Martin-Pitt/NexiiText5)), **Liam Hoffen**
-  ([slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim)),
-  **A-Salyx**
-  ([notecard reader](https://github.com/A-Salyx/SLua-Read-Notecard-Sync-Prototype)),
-  **beachsoft02**
-  ([notecard reader](https://github.com/beachsoft02/read_from_notebook_slua))
-  and **Five** ([rezless](https://github.com/i-doll/rezless))
-- the authors of the **Second Life Wiki**: the notes that `--doc --notes` shows
+- **Suzanna Linn**, for [the SLua guide](https://suzanna-linn.github.io/slua/),
+  which describes the memory trap that `W4001` finds
+- **Janet Rossini**, for [the articles](https://janetrossini.github.io/) that
+  gave the idea of `E1108` and of testing scripts split in several files
+- the authors of the **Second Life Wiki**, for the notes that `--doc --notes`
+  shows
 - the authors of **Luau**, of **Lua** and of **lslint**
+
+The linter is also run on published scripts, to check that it reports real
+mistakes and nothing else. It does not need them to work. Some are quoted by
+`--doc --examples`. Thanks to their authors: **Suzanna Linn**
+([the examples of the guide](https://github.com/Suzanna-Linn/slua)),
+**Martin "Nexii" Pitt**
+([NexiiText5](https://github.com/Martin-Pitt/NexiiText5)), **Liam Hoffen**
+([slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim)),
+**A-Salyx**
+([notecard reader](https://github.com/A-Salyx/SLua-Read-Notecard-Sync-Prototype)),
+**beachsoft02**
+([notecard reader](https://github.com/beachsoft02/read_from_notebook_slua)) and
+**Five** ([rezless](https://github.com/i-doll/rezless)).
 
 The full list, with what is used from each, is in
 [Sources](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/wiki/Sources).
