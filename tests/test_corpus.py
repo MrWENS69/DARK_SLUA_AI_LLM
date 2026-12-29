@@ -147,12 +147,13 @@ class ThanksTest(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         thanks = readme[readme.index("\n## Special thanks\n"):readme.index("\n## License\n")]
         notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
+        sources = (ROOT / "wiki" / "Sources.md").read_text(encoding="utf-8")
         found = 0
         for source in sorted(import_examples.CORPUS.glob("*/SOURCE.txt")):
             url = re.search(r"(?m)^Source: (https://github\.com/\S+)$", source.read_text(encoding="utf-8")).group(1)
             self.assertIn("(%s)" % url, notice, source.parent.name)
-            # Linden Lab's own guide is credited with the rest of its documentation
-            self.assertIn("(%s)" % url, readme if url.endswith("/secondlife/create") else thanks, source.parent.name)
+            self.assertIn("(%s)" % url, thanks, source.parent.name)
+            self.assertIn("(%s)" % url, sources, source.parent.name)
             found += 1
         self.assertGreater(found, 5)
 

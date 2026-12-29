@@ -96,7 +96,7 @@ makes a missing binary a failure instead of a skip.
 6. Run `python tools/gen_error_codes.py` after adding its "what to do" to
    `FIXES`, and `python tools/import_examples.py --refresh-expected`; read the
    diff of the `.expected` files: each new line on real code must be right.
-7. Mention it in the tables of `README.md`; if it enforces a rule of the
+7. If it enforces a rule of the
    language, state the rule in `skills/slua-dev/SKILL.md` and source it in
    `skills/slua-dev/references/slua-for-ai.md`. A new option goes in
    `wiki/Using-sluaint.md`, an LSL habit the code catches in
@@ -113,6 +113,14 @@ makes a missing binary a failure instead of a skip.
 - Python: standard library only, Python 3.8+, no third-party package.
 - Line endings are LF in the repository (`.gitattributes`); `tests/corpus/` is
   never normalized.
+
+## Documentation
+
+- `README.md` is short: what `sluaint` is, one example, how to install it, who
+  to thank. A test refuses more than 150 lines. Everything else goes in one page
+  of `wiki/`, and in one only: what is written twice ends up different.
+- Write short, plain sentences. Say what happens and what to do about it. No
+  slogans, no praise, and no project named that `sluaint` does not use.
 
 ## Definitions and engine
 
@@ -222,8 +230,8 @@ and never from a repository without an explicit license. The code stays as
 published, with the `LICENSE` of its repository and a `SOURCE.txt` that pins
 the commit. A new source is a new entry of `SOURCES` in
 `tools/import_examples.py`, imported once with `--latest` or `--ref`, a row
-in `tests/corpus/README.md` and in `NOTICE.md`, and a line for its author in
-"Special thanks" of `README.md`: a test checks it. An idea that comes from
+in `tests/corpus/README.md`, in `NOTICE.md` and in `wiki/Sources.md`, and the
+name of its author in "Special thanks" of `README.md`: a test checks it. An idea that comes from
 somebody's article is thanked there too, even when no code does.
 
 The corpus also feeds `sluaint --doc`: `examples/slua_examples.json` holds

@@ -21,7 +21,7 @@ N file(s), E error(s), W warning(s)
 ```
 
 The summary ends with ` -> FAIL` when the run fails. Lines and columns count
-from 1.
+from 1; a column is a position in bytes.
 
 - An **error** (`E....`) means the script cannot work as written: Second Life
   refuses to save it, or the line fails when it runs.
@@ -111,6 +111,10 @@ ll.GetSubString(src: string, start_index: number, end_index: number): string
 Put `--doc` last: every argument after it is a name. `--json --doc NAME`
 gives the same as data.
 
+The card of a function gives its parameters, the options of its dictionary
+parameters, which parameters count from 1, its forced delay and its energy, the
+permissions it needs, and what replaces it when it is deprecated.
+
 A card ends with what more there is to read:
 
 | Command | Adds |
@@ -118,7 +122,8 @@ A card ends with what more there is to read:
 | `sluaint --doc ll.HTTPRequest --examples` | up to three real uses, from published scripts, each with its source and its license |
 | `sluaint --doc ll.HTTPRequest --notes` | the caveats and notes of Linden Lab's page: throttles, limits, what fails silently |
 
-The examples are only taken from lines `sluaint` reports nothing about.
+More than 200 functions and events have examples, and some 400 have notes. The
+examples are only taken from lines `sluaint` reports nothing about.
 Linden Lab has not written the SLua pages of its reference yet: the notes
 are those of the LSL page of the same function, and say so. The function is
 the same in the simulator; what the page says about counting from 0, `TRUE`
@@ -130,6 +135,60 @@ and `-1` is LSL's.
 sluaint --strict src/
 ```
 
-fails the job on any error or warning. `--json` gives a report a program can
-read: `ok` is true exactly when the exit status is 0, and each message has
-its `code`, `line`, `col` and `message`.
+fails the job on any error or warning.
+
+## Reports for programs
+
+`sluaint --json PATH...` writes the report as JSON. `ok` is true exactly when the
+exit status is 0.
+
+```json
+{
+  "sluaint": "version",
+  "engine": {"source": "", "commit": "", "luau": ""},
+  "definitions": {"source": "", "commit": ""},
+  "options": {"mode": "", "solver": "", "lint": true, "rules": true, "strict": false, "disabled": []},
+  "files": [
+    {
+      "path": "", "errors": 0, "warnings": 0,
+      "messages": [
+        {"level": "error", "code": "", "name": "", "line": 1, "col": 1, "end_line": 1, "end_col": 1, "message": ""}
+      ]
+    }
+  ],
+  "failures": [{"path": "", "error": ""}],
+  "total": {"files": 0, "errors": 0, "warnings": 0},
+  "ok": true
+}
+```
+
+`sluaint --json --doc NAME...` writes
+`{"source", "commit", "date", "results": [{"query", "exact", "matches": [...]}]}`.
+Each match has a `name`, a `kind` (`function`, `event`, `constant`, `type` or
+`removed`) and the fields that
+[`slua_doc.json`](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/blob/main/definitions/slua_doc.json)
+has for it. For a function:
+
+| Field | What it is |
+| --- | --- |
+| `signature`, `return`, `tooltip` | the signature, the type of the result, the description |
+| `args` | a list of `[name, type, description]` |
+| `index-args`, `index-return` | the parameters that count from 1 (their positions, from 0), and whether the result does |
+| `sleep`, `energy` | the forced delay in seconds, and the energy |
+| `deprecated` | `{"use", "reason"}` |
+| `requires-permission`, `experience`, `god-mode`, `must-use`, `pure`, `overloads`, `lsl`, `url` | when they apply |
+
+With `--examples`, a match can have `examples`, a list of `{"source", "file",
+"line", "code", "repository", "commit", "license", "copyright"}`. With
+`--notes`, it can have `notes`: `{"page", "language", "license", "sections":
+[{"heading", "text"}]}`, and the report then has `notes_source`, which says where
+the notes come from.
+
+The report of `--test` is described in [Testing scripts](Testing-scripts).
+
+## Words used in these pages
+
+- **Definitions**: Linden Lab's description of the functions, events, constants
+  and types of Second Life.
+- **Engine**: the SLua sources `sluaint` is built from.
+- **In-world**: inside Second Life.
