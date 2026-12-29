@@ -38,21 +38,36 @@ engine: secondlife/slua 09189724ce3de9cd6aa88581d0ca6af45e89383e (Luau 0.751)
 definitions: secondlife/lsl-definitions 680dd394246e35e014c55ead55dc192022c837d9
 ```
 
-## What keeps it right
+## What is checked before an update
 
-- **The facts behind the rules are checked.** Every rule that says something
-  about the runtime (0 as an index is an error, an unknown event name is
-  refused...) records the file and the lines of Linden Lab's sources that say
-  so. An update that changes one of them fails, with the name of the rule to
-  review, and is never merged by itself.
-- **What is not the language does not get in the way.** The test bench of the
-  SLua sources, which `sluaint --test` runs scripts on, is rewritten often:
-  `sluaint` keeps the copy it was tested with, and the rest moves without it.
-- **A gutted update is refused.** If the new definitions hold much less than
-  the current ones, the format changed: nothing is written until a person
-  reads it.
-- **Real code is the witness.** The reports on the third-party scripts are
-  part of the tests.
+- **The rules.** Each rule about the behaviour of SLua records the lines of
+  Linden Lab's source code it relies on. When an update changes one of them, it
+  waits for somebody to review the rule.
+- **The size of the definitions.** When the new ones hold much less than the
+  current ones, their format has probably changed. Nothing is written.
+- **The reports on real scripts.** The tests compare what `sluaint` says of more
+  than 200 published scripts. When an update of SLua changes a report, it waits
+  for somebody to read it.
+
+Updates that change nothing of this are merged and published without anybody.
+
+`--test` runs scripts on Linden Lab's test bench, which is not part of the
+language and changes often. `sluaint` keeps its own copy of it, so that a change
+there does not hold back the rest.
+
+## Trying a version that is not out yet
+
+To check scripts against another version of the definitions, a branch of
+lsl-definitions for instance, get them with the tools of the
+[repository](https://github.com/MrWENS69/DARK_SLUA_AI_LLM) and name the folder:
+
+```sh
+python tools/update_definitions.py --ref some-branch --out /tmp/next
+sluaint --definitions=/tmp/next script.luau
+sluaint --definitions=/tmp/next --doc ll.SomethingNew
+```
+
+`sluaint` refuses definitions whose format it does not know.
 
 ## When SLua and sluaint disagree
 

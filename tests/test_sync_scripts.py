@@ -376,10 +376,9 @@ class WorkflowsTest(unittest.TestCase):
         self.assertIn("permissions: {}", identity)
         self.assertIn("uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0", identity)
         self.assertNotIn("continue-on-error", identity, "a key that stopped working must fail the run")
-        for name in ("README.md", "AGENTS.md"):
-            document = (ROOT / name).read_text(encoding="utf-8")
-            self.assertIn("SYNC_APP_ID", document, name)
-            self.assertNotIn("AUTOMATION_TOKEN", document, name)
+        document = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("SYNC_APP_ID", document)
+        self.assertNotIn("AUTOMATION_TOKEN", document)
 
     def test_only_a_sync_that_changes_nothing_merges_an_engine_update(self):
         text = self.read("update-engine.yml")

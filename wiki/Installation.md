@@ -93,7 +93,8 @@ Windows binary, the formula with the last of the Linux and macOS ones.
 
 ## From the sources
 
-A C++17 compiler and CMake 3.20 or later:
+You need CMake 3.20 or later and a C++17 compiler: GCC, Clang, or Visual Studio
+2019 or later with "Desktop development with C++".
 
 ```sh
 git clone https://github.com/MrWENS69/DARK_SLUA_AI_LLM
@@ -106,6 +107,9 @@ CMake downloads Linden Lab's SLua sources at the commit pinned in
 `engine/VERSION.txt` and checks their SHA-256. The first build takes about ten
 minutes; the binary is `build/sluaint` (`build/Release/sluaint.exe` on
 Windows).
+
+Two options: `-DSLUA_SOURCE_DIR=<folder>` builds from a local copy of
+secondlife/slua, and `-DSLUAINT_STATIC=OFF` links the Linux binary dynamically.
 
 ## Check that it works
 

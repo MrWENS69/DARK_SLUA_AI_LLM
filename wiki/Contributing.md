@@ -40,8 +40,19 @@ cmake --build build --config Release --target sluaint --parallel
 python -m unittest discover -s tests -p 'test_*.py'
 ```
 
-Every change lands through a pull request with a passing CI. Everything in
-the repository is written in English.
+The tests look for the binary in `build/`, or in the environment variable
+`SLUAINT`. Without a binary, only the Python tools are tested.
+
+- `tests/scripts/` holds scripts that name the codes they expect, in comments
+  such as `$[E1104]`. `sluaint -A` checks them.
+- `tests/corpus/` holds published scripts, each with a `.expected` file: the exact
+  report of `sluaint` on it. A change to a rule shows there what it does to real
+  code.
+- `tests/runner/` holds the tests of `--test` itself.
+
+Every change lands through a pull request with a passing CI, on Linux and
+Windows. macOS is tested once a night and at every release. Everything in the
+repository is written in English.
 
 ## These pages
 

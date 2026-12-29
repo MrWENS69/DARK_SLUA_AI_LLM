@@ -22,28 +22,20 @@ door.luau:9:13: error: [E1106] 'touch_strat' is not an SLua event; did you mean 
 1 file(s), 4 error(s), 0 warning(s) -> FAIL
 ```
 
-## Start here
+## Pages
 
-1. [Installation](Installation): one command, nothing to compile.
-2. [Using sluaint](Using-sluaint): the command line, the report, the offline reference.
-3. [Diagnostic codes](Diagnostic-codes): what each code means and what to do about it.
-4. [Testing scripts](Testing-scripts): run a script in Linden Lab's SLua machine and check what it does.
-5. [From LSL to SLua](From-LSL-to-SLua): the LSL habits that compile and then fail.
-6. [AI assistants](AI-assistants): the skill that makes an assistant write SLua that works.
-7. [Staying current](Staying-current): how `sluaint` follows SLua while it is in beta.
-8. [Contributing](Contributing): reporting a wrong diagnostic, adding a rule.
-
-## Who it owes
-
-`sluaint` is built from the open sources of SLua, by Harold Cindy and the SLua
-team at Linden Lab, and from the definitions that Linden Lab and residents write
-together. It is tested on the scripts of Suzanna Linn's guide, of Martin "Nexii"
-Pitt, Liam Hoffen, A-Salyx, beachsoft02 and Five, and two of its features come
-from the articles of Janet Rossini. The
-[special thanks](https://github.com/MrWENS69/DARK_SLUA_AI_LLM#special-thanks)
-say what each of them brought, and
-[`NOTICE.md`](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/blob/main/NOTICE.md)
-says what is used and under which license.
+- [Installation](Installation): one command, nothing to compile.
+- [Using sluaint](Using-sluaint): the options, the reports, the offline reference.
+- [Diagnostic codes](Diagnostic-codes): what each code means and what to do about it.
+- [How it checks](How-it-checks): where the rules come from, and what is not reported.
+- [Testing scripts](Testing-scripts): run a script outside Second Life and check what it does.
+- [From LSL to SLua](From-LSL-to-SLua): what changes when you port a script.
+- [AI assistants](AI-assistants): the instructions that make an assistant use `sluaint`.
+- [Staying current](Staying-current): how `sluaint` follows SLua while it is in beta.
+- [Contributing](Contributing): report a problem, build and test, add a rule.
+- [Sources](Sources): what `sluaint` uses from others. The people are
+  [thanked by name](https://github.com/MrWENS69/DARK_SLUA_AI_LLM#special-thanks)
+  in the README.
 
 The source, the issues and the releases are in the
 [repository](https://github.com/MrWENS69/DARK_SLUA_AI_LLM). Classic LSL has
