@@ -392,8 +392,8 @@ door.test.luau: the owner opens the door, and it closes by itself: passed
 1 test(s), 0 failure(s)
 ```
 
-The script runs in **Linden Lab's own SLua machine**, the executor and the
-harness of the SLua sources `sluaint` is built from: the real compiler,
+The script runs in **Linden Lab's own SLua machine**, the executor of the SLua
+sources `sluaint` is built from, on their test bench: the real compiler,
 `LLEvents`, `LLTimers`, the 128 KiB memory limit, the real error messages.
 A script that passes 0 to `ll.GetSubString` fails there with "passed 0 when a
 1-based index was expected", the very error `E1104` warns about, and one that
@@ -572,7 +572,10 @@ What `sluaint` is built from:
 - [secondlife/slua](https://github.com/secondlife/slua): Linden Lab's SLua
   runtime, a fork of Luau (MIT). Its parser, compiler, type checker and
   virtual machine are the engine of `sluaint`; its conformance scripts are in
-  the corpus; every runtime fact behind a rule was read in its `VM/src`.
+  the corpus; every runtime fact behind a rule was read in its `VM/src`. This
+  repository is not a fork of it: the build downloads it, at a pinned commit.
+  The one part of its code that is copied here is its test bench, the two files
+  of [`src/harness/`](src/harness).
 - [secondlife/lsl-definitions](https://github.com/secondlife/lsl-definitions):
   Linden Lab's canonical description of the LSL and SLua libraries (MIT).
   Everything `sluaint` knows about functions, events, constants and types
@@ -653,11 +656,20 @@ line tables, the authors of the scripts in the corpus, and the authors of
 ## License
 
 The code of this repository is licensed under the Apache License, Version 2.0
-(see `LICENSE`). The binaries are built from Linden Lab's SLua sources (MIT)
-and embed Linden Lab's definitions (MIT); the scripts of `tests/corpus/`
-belong to their authors and keep their licenses (MIT, CC0 1.0). `NOTICE.md`
-carries the notices of this third-party material; every release archive ships
-it.
+(see `LICENSE`), except what comes from others and keeps its own license:
+
+- [`src/harness/`](src/harness) is code of Linden Lab, copied from
+  secondlife/slua (MIT);
+- [`definitions/`](definitions) holds Linden Lab's definitions, copied from
+  lsl-definitions (MIT);
+- [`examples/`](examples) holds excerpts of published scripts (MIT, CC0 1.0)
+  and of Linden Lab's reference pages, each with its source and its license;
+- the scripts of [`tests/corpus/`](tests/corpus) belong to their authors (MIT,
+  CC0 1.0).
+
+The binaries are built from Linden Lab's SLua sources (MIT), which hold Luau
+(MIT) and Lua (MIT), and embed the definitions and the examples. `NOTICE.md`
+carries the notices of all this material; every release archive ships it.
 
 Second Life and Linden Lab are trademarks of Linden Research, Inc. This
 project is not affiliated with or sponsored by Linden Research.

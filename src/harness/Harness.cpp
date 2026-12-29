@@ -1,3 +1,9 @@
+// This file is not part of the code of sluaint: it is Linden Lab's, copied from
+// https://github.com/secondlife/slua (Executor/src/Harness.cpp)
+// under the MIT License, see LICENSE.txt in this folder. Changed here: the namespace
+// Kept around it, and the #include that finds this copy.
+// Written by tools/update_harness.py, never edited by hand.
+
 #include "Harness.h"
 
 #include "lua.h"

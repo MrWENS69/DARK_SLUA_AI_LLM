@@ -1,0 +1,4 @@
+Source: https://github.com/secondlife/slua
+Commit: 09189724ce3de9cd6aa88581d0ca6af45e89383e
+License: MIT (LICENSE.txt)
+Files: Executor/include/Luau/Harness.h, Executor/src/Harness.cpp
