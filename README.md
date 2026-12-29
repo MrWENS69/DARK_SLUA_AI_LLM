@@ -664,6 +664,12 @@ To the people whose scripts, guides and ideas are in `sluaint`:
 - **Harold Cindy** and the SLua team at Linden Lab, for
   [SLua](https://github.com/secondlife/slua) itself, developed in the open:
   without its sources there would be no `sluaint`, nor `sluaint --test`.
+- **Everybody who writes
+  [lsl-definitions](https://github.com/secondlife/lsl-definitions)**: Tapple
+  Gao, Suzanna Linn, Rider Linden, Harold Cindy, WolfGang, Martin "Nexii" Pitt,
+  gwigz and [the others](https://github.com/secondlife/lsl-definitions/graphs/contributors).
+  All that `sluaint` knows of the functions, the events and the constants of
+  Second Life is their work.
 - **Janet Rossini**, for [the articles](https://janetrossini.github.io/) on
   programming in SLua, which showed two things `sluaint` missed: functions
   added to the `ll` table (`E1108`), and scripts split in several files
