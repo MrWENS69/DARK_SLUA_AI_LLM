@@ -2,8 +2,8 @@
 
 The code of this repository is licensed under the Apache License, Version 2.0
 (see `LICENSE`). The material listed here is not: it keeps the license of its
-source. The first four sections apply to every `sluaint` binary and to the
-release archives, which ship this file; the last one only concerns the test
+source. All its sections but the last apply to the `sluaint` binaries and to
+the release archives, which ship this file; the last one only concerns the test
 corpus, which is neither in the binaries nor in the Python package.
 
 ## SLua, Luau and Lua: MIT License
@@ -45,10 +45,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-That source tree also contains, and the binary therefore links:
+That source tree holds the work of others, which the binary links:
 
-- **Tailslide** (`Tailslide/`), MIT License, the same permission notice as
-  above; it derives from lslint, whose code is in the public domain.
 - **Lua CJSON** (`VM/src/cjson/`), Copyright (c) 2010-2012 Mark Pulford, MIT
   License, the same permission notice as above.
 - **APR base64** (`VM/src/apr/`), from the Apache Portable Runtime, licensed
@@ -58,6 +56,40 @@ That source tree also contains, and the binary therefore links:
   machine, based on Eris and Pluto, Copyright (c) 2022 by Harold Cindy,
   Copyright (c) 2013-2015 by Florian Nuecke, MIT License, the same permission
   notice as above. The executor `sluaint --test` runs scripts in uses it.
+- **Mono**: the way it writes numbers (`VM/src/mono_floats.cpp`, by Kazuki
+  Oikawa and Eyal Alaluf), Copyright (C) 2004 Novell, Inc., Copyright (C) 2008
+  Mainsoft Co., Copyright (C) 2024 Harold Cindy, MIT License, the same
+  permission notice as above; and its table of lower case letters
+  (`VM/src/mono_strings.cpp`), from [mono/mono](https://github.com/mono/mono).
+
+It also holds two pieces that are compiled with the rest and that the linker
+leaves out of the binaries published here: **Tailslide** (`Tailslide/`), the LSL
+front end, MIT License, which derives from lslint, whose code is in the public
+domain; and a part of **y2038** (`VM/src/miniy2038.cpp`), Copyright (c)
+2007-2010 Michael G Schwern, MIT License, for the systems whose clock has 32
+bits.
+
+## The C and C++ runtime libraries
+
+- **Linux.** The binaries are linked statically, so that they run on any
+  distribution. They hold the **GNU C Library** (glibc), Copyright (C) Free
+  Software Foundation, Inc. and its contributors, licensed under the **GNU
+  Lesser General Public License, version 2.1 or later**: its text is
+  `licenses/LGPL-2.1.txt`, and `LGPL-2.1.txt` in the archive of a release. It is
+  the unmodified library of the Ubuntu release the binary is built on;
+  `LIBRARIES.txt` in the archive names the exact package, and Ubuntu publishes
+  its [source](https://launchpad.net/ubuntu/+source/glibc). To use `sluaint` with
+  another version of that library, build it from this repository, whose sources
+  and build scripts are complete: `cmake -B build -DSLUAINT_STATIC=OFF` links it
+  dynamically. They also hold **libstdc++ and libgcc**, Copyright (C) Free
+  Software Foundation, Inc., licensed under the GNU General Public License,
+  version 3, with the
+  [GCC Runtime Library Exception](https://www.gnu.org/licenses/gcc-exception-3.1.html),
+  version 3.1, which allows a program to hold them under its own license.
+- **Windows.** The binary holds the runtime library of Microsoft Visual C++,
+  Copyright (c) Microsoft Corporation, distributed under the license terms of
+  Visual Studio.
+- **macOS.** The binaries use the libraries of the system and hold none.
 
 ## Second Life VS Code extension: MIT License
 
@@ -147,7 +179,7 @@ the code blocks of the pages of the guide, each block in a file of its own.
 | Folder | Source | License | Copyright |
 | --- | --- | --- | --- |
 | `learn-lua/` | [secondlife/create](https://github.com/secondlife/create) | CC0 1.0 | Linden Research, Inc., which dedicates the code examples of its documentation to the public domain |
-| `suzanna-linn/` | [Suzanna-Linn/slua](https://github.com/Suzanna-Linn/slua) | MIT | Suzanna Linn (the code examples of her guide; its text, not copied here, is CC BY 4.0) |
+| `suzanna-linn/` | [Suzanna-Linn/slua](https://github.com/Suzanna-Linn/slua) | MIT | Suzanna Linn (the code examples of the guide; its text, not copied here, is CC BY 4.0) |
 | `slua-conformance/` | [secondlife/slua](https://github.com/secondlife/slua) | MIT | Linden Lab, Roblox Corporation, Lua.org and PUC-Rio |
 | `nexiitext5/` | [Martin-Pitt/NexiiText5](https://github.com/Martin-Pitt/NexiiText5) | MIT | Martin "Nexii" Pitt |
 | `slua-text-on-prim/` | [LiamHoffen/slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim) | MIT | Liam Hoffen |

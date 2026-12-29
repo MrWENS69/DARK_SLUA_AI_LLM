@@ -601,9 +601,10 @@ What the facts were read in:
 The tools around, which `sluaint` complements rather than replaces:
 
 - [secondlife/sl-vscode-plugin](https://github.com/secondlife/sl-vscode-plugin):
-  Linden Lab's Visual Studio Code extension. `sluaint` uses the same
+  Linden Lab's Visual Studio Code extension (MIT). `sluaint` uses the same
   definitions and, by default, the same type solver as the editor tooling it
-  sets up.
+  sets up, and writes a script with its `require` modules in the form this
+  extension does.
 - [JohnnyMorganz/luau-lsp](https://github.com/JohnnyMorganz/luau-lsp) and
   [Kampfkarren/selene](https://github.com/Kampfkarren/selene): the language
   server and the linter the official tooling relies on, for any Luau code.
@@ -648,10 +649,49 @@ the full checklist, [`CONTRIBUTING.md`](CONTRIBUTING.md) and
 
 It stands on the work of Linden Lab (SLua, the definitions, the
 documentation), of Roblox and the Luau contributors (the language, its
-compiler and its type checker), of the Lua team at PUC-Rio, and of the Second
-Life scripting community: Suzanna Linn for her guide and her research on the
-line tables, the authors of the scripts in the corpus, and the authors of
-`lslint`, the model of this project.
+compiler and its type checker), of the Lua team at PUC-Rio, and of the authors
+of `lslint`, the model of this project.
+
+## Special thanks
+
+To the people whose scripts, guides and ideas are in `sluaint`:
+
+- **Suzanna Linn**, for [the SLua guide](https://suzanna-linn.github.io/slua/),
+  the most complete there is; for its
+  [example scripts](https://github.com/Suzanna-Linn/slua), which are in the
+  tests and in `sluaint --doc --examples`; and for documenting the line-number
+  memory trap that `W4001` measures.
+- **Harold Cindy** and the SLua team at Linden Lab, for
+  [SLua](https://github.com/secondlife/slua) itself, developed in the open:
+  without its sources there would be no `sluaint`, nor `sluaint --test`.
+- **Janet Rossini**, for [the articles](https://janetrossini.github.io/) on
+  programming in SLua, which showed two things `sluaint` missed: functions
+  added to the `ll` table (`E1108`), and scripts split in several files
+  (`require` in `sluaint --test`). The ideas come from there; no code does.
+- **Martin "Nexii" Pitt**, for
+  [NexiiText5](https://github.com/Martin-Pitt/NexiiText5), a library that writes
+  text on prims.
+- **Liam Hoffen**, for
+  [slua-text-on-prim](https://github.com/LiamHoffen/slua-text-on-prim), text on
+  mesh prims.
+- **A-Salyx**, for
+  [a notecard reader](https://github.com/A-Salyx/SLua-Read-Notecard-Sync-Prototype)
+  written with coroutines, given to the public domain.
+- **beachsoft02**, for
+  [another notecard reader](https://github.com/beachsoft02/read_from_notebook_slua),
+  written another way.
+- **Five**, for [rezless](https://github.com/i-doll/rezless), a test framework
+  for Second Life scripts, and its examples.
+- **The authors of the Second Life Wiki**, whose notes on the functions of LSL
+  are what `sluaint --doc --notes` shows, all of them today.
+- **Mark Pulford** (Lua CJSON), **Florian Nuecke** (Eris), the **Apache Portable
+  Runtime** and **Mono**, whose code is inside Linden Lab's virtual machine and
+  so inside every binary, and **Raffaello Giulietti**, whose Schubfach algorithm
+  Luau writes numbers with.
+
+[`NOTICE.md`](NOTICE.md) says what is used, from where and under which license.
+Somebody is missing, or would rather not be here?
+[Open an issue](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/issues).
 
 ## License
 
@@ -668,8 +708,9 @@ The code of this repository is licensed under the Apache License, Version 2.0
   CC0 1.0).
 
 The binaries are built from Linden Lab's SLua sources (MIT), which hold Luau
-(MIT) and Lua (MIT), and embed the definitions and the examples. `NOTICE.md`
-carries the notices of all this material; every release archive ships it.
+(MIT) and Lua (MIT), and embed the definitions and the examples. The Linux ones
+also hold the GNU C Library (LGPL 2.1 or later). `NOTICE.md` carries the notices
+of all this material; every release archive ships it.
 
 Second Life and Linden Lab are trademarks of Linden Research, Inc. This
 project is not affiliated with or sponsored by Linden Research.

@@ -3,6 +3,7 @@
 import hashlib
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -138,6 +139,30 @@ class ExpectedTest(unittest.TestCase):
         done = subprocess.run([BINARY, "-q", "tests/corpus"], cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300)
         self.assertIn(done.returncode, (0, 1), done.stderr.decode("utf-8", "replace"))
         self.assertRegex(done.stdout.decode("utf-8"), r"^%d file\(s\), \d+ error\(s\), \d+ warning\(s\)" % len(import_examples.scripts()))
+
+
+class ThanksTest(unittest.TestCase):
+    def test_every_source_is_thanked_and_has_its_notice(self):
+        """What is taken from somebody is said: no source of scripts without its author in the README."""
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        thanks = readme[readme.index("\n## Special thanks\n"):readme.index("\n## License\n")]
+        notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
+        found = 0
+        for source in sorted(import_examples.CORPUS.glob("*/SOURCE.txt")):
+            url = re.search(r"(?m)^Source: (https://github\.com/\S+)$", source.read_text(encoding="utf-8")).group(1)
+            self.assertIn("(%s)" % url, notice, source.parent.name)
+            # Linden Lab's own guide is credited with the rest of its documentation
+            self.assertIn("(%s)" % url, readme if url.endswith("/secondlife/create") else thanks, source.parent.name)
+            found += 1
+        self.assertGreater(found, 5)
+
+    def test_the_c_library_of_the_linux_binaries_is_declared(self):
+        notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
+        self.assertIn("GNU Lesser General Public License, version 2.1", " ".join(notice.replace("*", "").split()))
+        self.assertIn("Version 2.1, February 1999", (ROOT / "licenses" / "LGPL-2.1.txt").read_text(encoding="utf-8"))
+        workflow = (ROOT / ".github" / "workflows" / "release-platform.yml").read_text(encoding="utf-8")
+        self.assertIn("cp licenses/LGPL-2.1.txt stage/", workflow)
+        self.assertIn("sh .github/libraries.sh > stage/LIBRARIES.txt", workflow)
 
 
 if __name__ == "__main__":

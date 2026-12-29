@@ -14,6 +14,7 @@ private project.
 | `engine/VERSION.txt` | The pin of the engine: commit of secondlife/slua, SHA-256 of its source archive, Luau version. Written by `tools/update_engine.py`. |
 | `engine/FACTS.json` | The facts of the SLua runtime that the rules and the skill rely on, each with the source file and the text that states it. Checked against the pinned sources by the tests. |
 | `definitions/` | Linden Lab's definitions. `secondlife.d.luau` and `secondlife_newsolver.d.luau` are verbatim; `slua_doc.json` is generated (the reference of `--doc` and the data of the rules); `VERSION.txt` names the commit. Never hand-edited. |
+| `licenses/` | The license a release ships that is nowhere else in the repository: the one of the C library inside the Linux binaries. |
 | `src/main.cpp` | The command line: options, files and directories, exit status. |
 | `src/engine.cpp`, `engine.h` | One script through the SLua front end: syntax, compilation, types, lints. Turns the checker's findings into diagnostics (`convert`), with the messages for LSL habits. |
 | `src/rules.cpp`, `rules.h` | The Second Life specific rules, on the syntax tree and the inferred types. One comment per rule names the fact and its source. |
@@ -48,7 +49,7 @@ private project.
 | `skills/slua-dev/` | Installable skill for Claude Code, readable by any assistant: the loop (`SKILL.md`), the verified facts (`slua-for-ai.md`), the patterns and the testing guide, whose every SLua block is linted by the tests, the code table, templates. |
 | `wiki/` | The pages of the GitHub wiki, one Markdown file per page, published by `wiki.yml` when they change on main or when a page is saved in the wiki itself. The folder is the whole wiki: an edit made in the web interface is replaced. `tests/test_wiki.py` checks the links, that every option is documented and that each code a page names is the one the checker reports. |
 | `.github/workflows/` | `ci.yml` (hygiene, Python 3.8 and 3.13, build and tests on Linux and Windows), `macos.yml` (the same build and tests on macOS, once a night and on demand: its runners are often missing for hours), the syncs `update-definitions.yml` and `update-engine.yml` (daily) and `update-corpus.yml` (weekly), `sync-automerge.yml` (merges a safe sync once CI passed), `release.yml` (tags and publishes a version that reached main, or the next patch version when a sync did), `release-platform.yml` (one platform of a release, built, tested and published on its own), `retry-release.yml` (starts a release again when GitHub had no machine for one of its builds), `wiki.yml` (publishes `wiki/`), `prune-branches.yml` (removes the branch of a pull request that is over), `dependabot-auto-merge.yml`. |
-| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `sync-automerge.sh` (which pull request is merged by itself: only one opened by the sync app, that changes nothing but what a sync writes), `next-release.sh` (which tag a commit of main gets), `prune-branches.sh` (which branches go), `retry-release.sh` (which builds of a release start again: the ones that found no machine, never one that failed for real, which gets an issue), `publish-platform.sh` (adds the binary of a platform to a release, with what depends on all of them), `is-latest.sh` (whether a release becomes the latest one), `release-notes.sh`, `packaging.sh`. Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
+| `.github/*.sh` | What the workflows share, so that it can be tested: `sync-check.sh` (builds and tests with what a sync changed, and says whether the reports changed), `open-sync-pr.sh` (one branch and one pull request per sync), `sync-automerge.sh` (which pull request is merged by itself: only one opened by the sync app, that changes nothing but what a sync writes), `next-release.sh` (which tag a commit of main gets), `prune-branches.sh` (which branches go), `retry-release.sh` (which builds of a release start again: the ones that found no machine, never one that failed for real, which gets an issue), `publish-platform.sh` (adds the binary of a platform to a release, with what depends on all of them), `is-latest.sh` (whether a release becomes the latest one), `release-notes.sh`, `packaging.sh`, `libraries.sh` (names the C library a Linux binary holds, for its archive). Their tests are `tests/test_sync_scripts.py` and `tests/test_release.py`. |
 
 ## Build and test
 
@@ -221,7 +222,9 @@ and never from a repository without an explicit license. The code stays as
 published, with the `LICENSE` of its repository and a `SOURCE.txt` that pins
 the commit. A new source is a new entry of `SOURCES` in
 `tools/import_examples.py`, imported once with `--latest` or `--ref`, a row
-in `tests/corpus/README.md` and in `NOTICE.md`.
+in `tests/corpus/README.md` and in `NOTICE.md`, and a line for its author in
+"Special thanks" of `README.md`: a test checks it. An idea that comes from
+somebody's article is thanked there too, even when no code does.
 
 The corpus also feeds `sluaint --doc`: `examples/slua_examples.json` holds
 excerpts of it, each with its script, its repository and its license, and is
