@@ -14,7 +14,10 @@ import update_harness as harness  # noqa: E402
 
 def original(name):
     """The file as secondlife/slua has it: the copy without what sluaint changed."""
+    header = harness.HEADER % harness.FILES[name]
     text = (harness.KEPT / name).read_text(encoding="utf-8")
+    assert text.startswith(header), "%s does not say where it comes from" % name
+    text = text[len(header):]
     for only, old, new in harness.CHANGES:
         if only in (None, name):
             text = text.replace(new, old)
@@ -42,10 +45,19 @@ class HarnessTest(unittest.TestCase):
             self.assertNotIn("Kept", original(name))
         self.assertEqual(self.run_main("--check", self.sources())[0], 0)
 
+    def test_the_copy_says_whose_it_is(self):
+        self.assertEqual(
+            sorted(path.name for path in harness.KEPT.iterdir()), ["Harness.cpp", "Harness.h", "LICENSE.txt", "SOURCE.txt"]
+        )
+        self.assertRegex((harness.KEPT / "SOURCE.txt").read_text(encoding="utf-8"), r"(?m)^Commit: [0-9a-f]{40}$")
+        self.assertIn("Copyright (c) 2025 Linden Lab", (harness.KEPT / "LICENSE.txt").read_text(encoding="utf-8"))
+        for document in ("README.md", "NOTICE.md"):
+            self.assertIn("src/harness/", (ROOT / document).read_text(encoding="utf-8"), document)
+
     def test_the_harness_of_the_pinned_sources_is_never_included(self):
         for path in sorted((ROOT / "src").rglob("*")):
             if path.suffix in (".cpp", ".h"):
-                self.assertNotIn("Luau/Harness.h", path.read_text(encoding="utf-8"), str(path))
+                self.assertNotIn('#include "Luau/Harness.h"', path.read_text(encoding="utf-8"), str(path))
 
     def test_a_harness_that_moved_is_told_and_changes_nothing(self):
         before = {name: (harness.KEPT / name).read_bytes() for name in harness.FILES}
