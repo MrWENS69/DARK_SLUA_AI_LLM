@@ -35,10 +35,13 @@ door.luau:9:13: error: [E1106] 'touch_strat' is not an SLua event; did you mean 
 
 ## Who it owes
 
-`sluaint` is built from the open sources of Linden Lab's SLua, and tested on the
-scripts of Suzanna Linn's guide and of other scripters. The
+`sluaint` is built from the open sources of SLua, by Harold Cindy and the SLua
+team at Linden Lab, and from the definitions that Linden Lab and residents write
+together. It is tested on the scripts of Suzanna Linn's guide, of Martin "Nexii"
+Pitt, Liam Hoffen, A-Salyx, beachsoft02 and Five, and two of its features come
+from the articles of Janet Rossini. The
 [special thanks](https://github.com/MrWENS69/DARK_SLUA_AI_LLM#special-thanks)
-name them, and
+say what each of them brought, and
 [`NOTICE.md`](https://github.com/MrWENS69/DARK_SLUA_AI_LLM/blob/main/NOTICE.md)
 says what is used and under which license.
 
