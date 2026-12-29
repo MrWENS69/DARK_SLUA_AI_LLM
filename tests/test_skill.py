@@ -108,7 +108,9 @@ class BinaryTest(unittest.TestCase):
     def test_the_readme_stays_short(self):
         """What it is, an example, how to install it, who to thank: the rest belongs to the wiki."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertLessEqual(len(readme.splitlines()), 150, "put it in wiki/, and link to the page")
+        # the people are not what makes it long: the credits and the thanks take the place they need
+        thanks = readme[readme.index("\n## Credits\n"):readme.index("\n## License\n")]
+        self.assertLessEqual(len(readme.replace(thanks, "").splitlines()), 100, "put it in wiki/, and link to the page")
         for page in re.findall(r"/DARK_SLUA_AI_LLM/wiki/([\w-]+)\)", readme):
             self.assertTrue((ROOT / "wiki" / (page + ".md")).is_file(), page)
 

@@ -49,4 +49,6 @@ author and the license.
 - The [LSL Portal](https://wiki.secondlife.com/wiki/LSL_Portal) of the Second
   Life Wiki. `sluaint --doc` links to the page of each function.
 
-The idea of the project comes from `lslint`, the linter for LSL.
+The project follows the model of `lslint`, the linter for LSL, by
+[pclewis](https://github.com/pclewis/lslint), then
+[Makopo](https://github.com/Makopo/lslint) and its contributors.
