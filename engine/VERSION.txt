@@ -1,5 +1,5 @@
 Source: https://github.com/secondlife/slua
-Commit: 9d224036ed19ccae8faaf7e120e4f487ec2b3b49
-Date: 2026-12-28
+Commit: 326afe90bbd8e63b41b388b5e36d8c02f476e04b
+Date: 2027-01-01
 Luau: 0.751
-SHA256: 67aaa90f4853f53c1b5e63cac722f0333b7d60e6fbb4e5af82c068fc0c02a95b
+SHA256: d78708aaeb53f7c5f0895e92ce2d4bd4d7daadf97e740a3f77c90b9928e4cc85
